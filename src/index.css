@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Montserrat", system-ui, -apple-system, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --color-dw-green: #009E49;
+  --color-dw-green-dark: #007D3A;
+  --color-dw-red: #E31B23;
+  --color-dw-red-dark: #B91C1C;
+  --color-dw-gold: #F5B700;
+  --color-dw-gold-dark: #D97706;
+  --color-sen-blue: #009E49;
+  --color-sen-blue-dark: #007D3A;
+  --color-sen-orange: #E31B23;
+  --color-sen-orange-dark: #B91C1C;
+  --color-sen-navy: #14202C;
+  --color-sen-footer: #111D29;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+@keyframes sen-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-sen-marquee {
+  display: flex;
+  width: max-content;
+  animation: sen-marquee 32s linear infinite;
+}
+
+.animate-sen-marquee:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-sen-marquee {
+    animation: none;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

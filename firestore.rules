@@ -1,0 +1,367 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'xyzbayili@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidCountry(val) {
+      return val is string && val in [
+        'Burkina Faso',
+        'Côte d\'Ivoire',
+        'Sénégal',
+        'Bénin',
+        'Mali',
+        'Guinée Conakry',
+        'Togo'
+      ];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'referralCode', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'email', 'phone', 'country', 'referralCode', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
+        && (!('country' in data) || isValidCountry(data.country))
+        && data.referralCode is string && data.referralCode.size() >= 3 && data.referralCode.size() <= 32
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'orderCode', 'userId', 'customerName', 'customerEmail', 'customerPhone',
+          'country', 'paymentMethod', 'paymentReference', 'totalFcfa', 'currency',
+          'status', 'items', 'deliveredContent', 'adminNote', 'emailStatus',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'orderCode', 'userId', 'customerName', 'customerEmail', 'customerPhone',
+          'country', 'paymentMethod', 'paymentReference', 'totalFcfa', 'currency',
+          'status', 'items', 'deliveredContent', 'adminNote', 'emailStatus',
+          'createdAt', 'updatedAt'
+        ])
+        && data.orderCode is string && data.orderCode.size() >= 4 && data.orderCode.size() <= 40 && data.orderCode.matches('^[A-Z0-9\\-]+$')
+        && data.userId is string && isValidId(data.userId)
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100
+        && data.customerEmail is string && data.customerEmail.size() >= 3 && data.customerEmail.size() <= 180
+        && data.customerPhone is string && data.customerPhone.size() >= 6 && data.customerPhone.size() <= 30
+        && isValidCountry(data.country)
+        && data.paymentMethod is string && data.paymentMethod in ['orange_money_bf', 'moov_money_bf', 'wave_bf', 'binance_pay', 'bybit_pay', 'usdt_bep20']
+        && data.paymentReference is string && data.paymentReference.size() >= 3 && data.paymentReference.size() <= 100
+        && data.totalFcfa is number && data.totalFcfa >= 0 && data.totalFcfa <= 50000000
+        && data.currency is string && data.currency in ['FCFA', 'EUR', 'USD']
+        && data.status is string && data.status in ['en_attente', 'paiement_valide', 'en_traitement', 'livre', 'rejete']
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 20 && data.items[0] is map
+        && data.deliveredContent is string && data.deliveredContent.size() <= 4000
+        && data.adminNote is string && data.adminNote.size() <= 1000
+        && data.emailStatus is string && data.emailStatus in ['non_envoye', 'envoye', 'en_attente_config']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['userId', 'orderId', 'title', 'message', 'type', 'read', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'orderId', 'title', 'message', 'type', 'read', 'createdAt'])
+        && data.userId is string && isValidId(data.userId)
+        && data.orderId is string && data.orderId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 1000
+        && data.type is string && data.type in ['paiement', 'traitement', 'livraison', 'rejet', 'support']
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidKbArticle(data) {
+      return data.keys().hasAll(['category', 'title', 'keywords', 'answer', 'published', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['category', 'title', 'keywords', 'answer', 'published', 'createdAt', 'updatedAt'])
+        && data.category is string && data.category in ['paiement', 'commande', 'livraison', 'compte', 'activation', 'general']
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 200
+        && data.keywords is string && data.keywords.size() <= 400
+        && data.answer is string && data.answer.size() >= 5 && data.answer.size() <= 2500
+        && data.published is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSupportMessage(msg) {
+      return msg is map
+        && msg.keys().hasAll(['sender', 'text', 'createdAtMs'])
+        && msg.keys().hasOnly(['sender', 'text', 'createdAtMs', 'imageDataUrl'])
+        && msg.sender is string && msg.sender in ['client', 'admin']
+        && msg.text is string && msg.text.size() >= 1 && msg.text.size() <= 2500
+        && msg.createdAtMs is number && msg.createdAtMs > 0
+        && (!('imageDataUrl' in msg) || (
+          msg.imageDataUrl is string
+          && msg.imageDataUrl.size() <= 240000
+          && msg.imageDataUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$')
+        ));
+    }
+
+    function isValidSupportQuestion(data) {
+      return data.keys().hasAll(['userId', 'customerName', 'customerEmail', 'question', 'answer', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'customerName', 'customerEmail', 'question', 'answer', 'status', 'createdAt', 'updatedAt', 'messages'])
+        && data.userId is string && isValidId(data.userId)
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100
+        && data.customerEmail is string && data.customerEmail.size() >= 3 && data.customerEmail.size() <= 180
+        && data.question is string && data.question.size() >= 3 && data.question.size() <= 1200
+        && data.answer is string && data.answer.size() <= 2500
+        && data.status is string && data.status in ['ouvert', 'repondu']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('messages' in data) || (
+          data.messages is list
+          && data.messages.size() >= 1
+          && data.messages.size() <= 100
+          && isValidSupportMessage(data.messages[data.messages.size() - 1])
+        ));
+    }
+
+    function isValidLegacySupportMigration(oldData, newMessages, expectedSender) {
+      return (oldData.answer == ''
+          && newMessages.size() == 2
+          && isValidSupportMessage(newMessages[0])
+          && newMessages[0].sender == 'client'
+          && newMessages[0].text == oldData.question
+          && newMessages[1].sender == expectedSender)
+        || (oldData.answer != ''
+          && newMessages.size() == 3
+          && isValidSupportMessage(newMessages[0])
+          && newMessages[0].sender == 'client'
+          && newMessages[0].text == oldData.question
+          && isValidSupportMessage(newMessages[1])
+          && newMessages[1].sender == 'admin'
+          && newMessages[1].text == oldData.answer
+          && newMessages[2].sender == expectedSender);
+    }
+
+    function isValidStoreSettings(data) {
+      return data.keys().hasAll([
+          'orangeMoneyCode', 'orangeMoneyNumber',
+          'moovMoneyCode', 'moovMoneyNumber',
+          'waveInstructions', 'waveNumber',
+          'deliveryDelayNote', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'orangeMoneyCode', 'orangeMoneyNumber',
+          'moovMoneyCode', 'moovMoneyNumber',
+          'waveInstructions', 'waveNumber',
+          'binancePayId', 'bybitUid', 'usdtBep20Address', 'cryptoInstructions',
+          'deliveryDelayNote', 'updatedAt'
+        ])
+        && data.orangeMoneyCode is string && data.orangeMoneyCode.size() <= 200
+        && data.orangeMoneyNumber is string && data.orangeMoneyNumber.size() <= 60
+        && data.moovMoneyCode is string && data.moovMoneyCode.size() <= 200
+        && data.moovMoneyNumber is string && data.moovMoneyNumber.size() <= 60
+        && data.waveInstructions is string && data.waveInstructions.size() <= 300
+        && data.waveNumber is string && data.waveNumber.size() <= 60
+        && (!('binancePayId' in data) || (data.binancePayId is string && data.binancePayId.size() <= 120))
+        && (!('bybitUid' in data) || (data.bybitUid is string && data.bybitUid.size() <= 120))
+        && (!('usdtBep20Address' in data) || (data.usdtBep20Address is string && data.usdtBep20Address.size() <= 160))
+        && (!('cryptoInstructions' in data) || (data.cryptoInstructions is string && data.cryptoInstructions.size() <= 400))
+        && data.deliveryDelayNote is string && data.deliveryDelayNote.size() <= 300
+        && data.updatedAt is timestamp;
+    }
+
+    // Health check doc used strictly by startup testConnection()
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Admin marker collection (no client writes allowed)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // Private User Profiles (PII strictly isolated)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'country', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Orders: clients create pending orders; ONLY admin validates payment & delivers
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'en_attente'
+        && incoming().deliveredContent == ''
+        && incoming().adminNote == ''
+        && incoming().emailStatus == 'non_envoye'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().userId == existing().userId
+        && incoming().orderCode == existing().orderCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'deliveredContent', 'adminNote', 'emailStatus', 'updatedAt']);
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // Client Notifications pushed by admin
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+      allow create: if isAdmin()
+        && isValidId(notificationId)
+        && isValidNotification(incoming())
+        && incoming().read == false
+        && incoming().createdAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(notificationId)
+        && isValidNotification(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (existing().userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['read']))
+        );
+      allow delete: if isValidId(notificationId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+    }
+
+    // Knowledge Base for Support Chat widget (public read for published entries, admin write)
+    match /kb_articles/{articleId} {
+      allow get: if isValidId(articleId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isAdmin()
+        && isValidId(articleId)
+        && isValidKbArticle(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(articleId)
+        && isValidKbArticle(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(articleId) && isAdmin();
+    }
+
+    // Support Chat Questions queued for admin (supports threaded client/admin replies)
+    match /support_questions/{questionId} {
+      allow get: if isValidId(questionId) && isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().userId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(questionId)
+        && isValidSupportQuestion(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().answer == ''
+        && incoming().status == 'ouvert'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (!('messages' in incoming()) || (
+          incoming().messages.size() == 1
+          && incoming().messages[0].sender == 'client'
+          && incoming().messages[0].text == incoming().question
+        ));
+      allow update: if isValidId(questionId)
+        && isValidSupportQuestion(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['answer', 'messages', 'status', 'updatedAt'])
+            && (!('messages' in incoming()) || (
+              ('messages' in existing()
+                && incoming().messages.size() == existing().messages.size() + 1
+                && incoming().messages[0:existing().messages.size()] == existing().messages
+                && incoming().messages[incoming().messages.size() - 1].sender == 'admin')
+              || (!('messages' in existing())
+                && isValidLegacySupportMigration(existing(), incoming().messages, 'admin'))
+            )))
+          || (isVerifiedUser()
+            && existing().userId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['messages', 'status', 'updatedAt'])
+            && incoming().status == 'ouvert'
+            && 'messages' in incoming()
+            && incoming().messages[incoming().messages.size() - 1].text.size() <= 1200
+            && (
+              ('messages' in existing()
+                && incoming().messages.size() == existing().messages.size() + 1
+                && incoming().messages[0:existing().messages.size()] == existing().messages
+                && incoming().messages[incoming().messages.size() - 1].sender == 'client')
+              || (!('messages' in existing())
+                && isValidLegacySupportMigration(existing(), incoming().messages, 'client'))
+            ))
+        );
+      allow delete: if isValidId(questionId) && isAdmin();
+    }
+
+    // Public Store Settings (USSD codes, delivery delay note) — admin write only
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'store';
+      allow list: if false;
+      allow create: if isAdmin()
+        && isValidId(settingId)
+        && settingId == 'store'
+        && isValidStoreSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(settingId)
+        && settingId == 'store'
+        && isValidStoreSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}

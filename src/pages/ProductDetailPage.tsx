@@ -1,0 +1,443 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Check,
+  CreditCard,
+  Heart,
+  Info,
+  Mail,
+  MessageSquare,
+  Minus,
+  Plus,
+  ShoppingCart,
+  Star,
+  Tag,
+  Zap,
+} from 'lucide-react';
+import { PRODUCTS } from '../data/catalog';
+import { useStore } from '../context/StoreContext';
+import { ProductArtwork } from '../components/BrandArtwork';
+import { ProductCard } from '../components/ProductCard';
+
+export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }) => {
+  const { navigate, addToCart, formatMoney, wishlist, toggleWishlist, reviews, addProductReview, user, setChatOpen } = useStore();
+
+  const product = useMemo(() => PRODUCTS.find((p) => p.id === productId) ?? PRODUCTS[0], [productId]);
+  const [selectedVariantId, setSelectedVariantId] = useState<string>(product.variants?.[0]?.id ?? '');
+  const [quantity, setQuantity] = useState<number>(1);
+  const [activeTab, setActiveTab] = useState<'description' | 'activation' | 'reviews'>('description');
+  const [reviewAuthor, setReviewAuthor] = useState(user?.name ?? '');
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewText, setReviewText] = useState('');
+
+  const activeVariant = product.variants?.find((v) => v.id === selectedVariantId) ?? product.variants?.[0];
+  const displayPriceFcfa = activeVariant?.priceFcfa ?? product.priceFcfa;
+  const displayOldPriceFcfa = activeVariant?.oldPriceFcfa ?? product.oldPriceFcfa;
+  const isWishlisted = wishlist.includes(product.id);
+
+  const productReviews = reviews.filter(
+    (r) => r.productId === product.id || r.brand === product.brand
+  );
+
+  const relatedProducts = PRODUCTS.filter(
+    (p) => p.id !== product.id && (p.category === product.category || p.brand === product.brand)
+  ).slice(0, 4);
+
+  const handleAdd = (openDrawer: boolean) => {
+    addToCart(
+      {
+        productId: product.id,
+        title: product.title,
+        brand: product.brand,
+        variantLabel: activeVariant?.label ?? product.typeLabel,
+        region: product.region,
+        unitPriceFcfa: displayPriceFcfa,
+        quantity,
+      },
+      openDrawer
+    );
+  };
+
+  const handleReviewSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reviewText.trim()) return;
+    addProductReview({
+      author: reviewAuthor.trim() || 'Client Digital World BF',
+      rating: reviewRating,
+      comment: reviewText.trim(),
+      productId: product.id,
+      productTitle: product.title,
+      productReviewCount: product.reviewCount + 1,
+      brand: product.brand,
+    });
+    setReviewText('');
+  };
+
+  return (
+    <main className="bg-[#F8FBFF] min-h-screen pb-16">
+      {/* Top 3 Trust Boxes */}
+      <div className="max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="bg-white rounded-xl border border-[#00A8E8]/50 px-5 py-3 flex items-center justify-between">
+            <div className="text-xs">
+              <p className="font-bold text-[#14202C]">Livraison sur site &amp; e-mail</p>
+              <p className="text-slate-500">après validation du paiement</p>
+            </div>
+            <Mail className="w-5 h-5 text-[#00A8E8]" />
+          </div>
+          <div className="bg-white rounded-xl border border-[#00A8E8]/50 px-5 py-3 flex items-center justify-between">
+            <p className="text-xs text-[#14202C]">
+              Paiement <strong>sécurisé</strong> et <strong>fiable</strong>
+            </p>
+            <CreditCard className="w-5 h-5 text-[#00A8E8]" />
+          </div>
+          <div className="bg-white rounded-xl border border-[#00A8E8]/50 px-5 py-3 flex items-center justify-between">
+            <p className="text-xs text-[#14202C]">
+              Profitez <strong>immédiatement</strong>
+            </p>
+            <Zap className="w-5 h-5 text-[#00A8E8]" />
+          </div>
+        </div>
+      </div>
+
+      {/* Breadcrumb + Favorite */}
+      <div className="max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 flex items-center justify-between">
+        <nav aria-label="Fil d'Ariane" className="text-xs text-slate-500 flex items-center gap-2">
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('/');
+            }}
+            className="hover:text-[#00A8E8]"
+          >
+            Accueil
+          </a>
+          <span>›</span>
+          <a
+            href="/produits"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('/produits');
+            }}
+            className="hover:text-[#00A8E8]"
+          >
+            Produits
+          </a>
+          <span>›</span>
+          <span className="font-bold text-[#00A8E8]">{product.categoryLabel}</span>
+        </nav>
+
+        <button
+          type="button"
+          onClick={() => toggleWishlist(product.id)}
+          aria-label={isWishlisted ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+          className={`w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center shadow-xs cursor-pointer transition-colors ${
+            isWishlisted ? 'text-rose-500 border-rose-200' : 'text-slate-600 hover:text-rose-500'
+          }`}
+        >
+          <Heart className={`w-5 h-5 ${isWishlisted ? 'fill-rose-500' : ''}`} />
+        </button>
+      </div>
+
+      {/* Main 2-Column Purchase Module */}
+      <section className="max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+          {/* Left Sticky Product Showcase */}
+          <div className="lg:col-span-5 lg:sticky lg:top-28">
+            <div className="bg-white rounded-3xl p-8 border border-slate-100 shadow-[0_14px_40px_rgba(20,32,44,0.07)] aspect-square flex items-center justify-center">
+              <div className="w-full aspect-[16/10]">
+                <ProductArtwork brand={product.brand} title={product.title} imageUrl={product.imageUrl} />
+              </div>
+            </div>
+          </div>
+
+          {/* Right Contiguous Purchase Module */}
+          <div className="lg:col-span-7 space-y-5">
+            <div className="space-y-2">
+              <h1 className="font-display font-black text-2xl sm:text-3xl text-[#14202C] leading-tight">
+                {product.title}
+              </h1>
+              <div className="flex items-center gap-2 text-xs text-slate-600">
+                <div className="flex items-center text-amber-400">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <Star key={i} className="w-4 h-4 fill-amber-400" />
+                  ))}
+                </div>
+                <span className="font-bold text-[#14202C]">{product.rating.toFixed(1).replace('.', ',')}</span>
+                <span>· {product.reviewCount} avis</span>
+              </div>
+            </div>
+
+            {/* Category & Type Metadata Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="bg-slate-100/80 rounded-xl p-3 flex items-center gap-3">
+                <div className="w-9 h-9 rounded-lg bg-white flex items-center justify-center text-[#00A8E8]">
+                  <Tag className="w-4 h-4" />
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">CATÉGORIE</p>
+                  <p className="text-xs font-bold text-[#14202C]">{product.categoryLabel}</p>
+                </div>
+              </div>
+              <div className="bg-slate-100/80 rounded-xl p-3 flex items-center gap-3">
+                <div className="w-9 h-9 rounded-lg bg-white flex items-center justify-center text-[#F7941D]">
+                  <Zap className="w-4 h-4" />
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">TYPE</p>
+                  <p className="text-xs font-bold text-[#14202C]">{product.typeLabel}</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Variant / Option Selector */}
+            {product.variants && product.variants.length > 0 && (
+              <div className="space-y-2.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  {product.optionGroupLabel ?? 'CHOISISSEZ VOTRE OPTION'}
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {product.variants.map((variant) => {
+                    const active = variant.id === activeVariant?.id;
+                    return (
+                      <button
+                        key={variant.id}
+                        type="button"
+                        onClick={() => setSelectedVariantId(variant.id)}
+                        className={`relative p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          active
+                            ? 'border-[#F7941D] bg-orange-50/40 ring-1 ring-[#F7941D]'
+                            : 'border-slate-200 bg-white hover:border-slate-300'
+                        }`}
+                      >
+                        {active && (
+                          <span className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-[#F7941D] text-white flex items-center justify-center">
+                            <Check className="w-3 h-3" />
+                          </span>
+                        )}
+                        <p className="font-display font-bold text-xs text-[#14202C]">{variant.label}</p>
+                        {variant.sublabel && <p className="text-[11px] text-slate-500 mt-0.5">{variant.sublabel}</p>}
+                        <p className="font-display font-extrabold text-xs text-[#00A8E8] mt-1 tabular-nums">
+                          {formatMoney(variant.priceFcfa)}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Price & Quantity */}
+            {product.priceOnRequest ? (
+              <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 space-y-3">
+                <div className="space-y-1">
+                  <p className="font-display font-black text-2xl text-[#009E49]">Prix sur demande</p>
+                  <p className="text-xs text-slate-700">
+                    Le tarif FCFA de cette offre est en cours d’ajout. Ouvrez le chat d’assistance pour connaître le prix et commander.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setChatOpen(true)}
+                  className="w-full py-3.5 px-6 rounded-xl bg-[#009E49] hover:bg-[#007D3A] text-white font-display font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer"
+                >
+                  <MessageSquare className="w-4 h-4" />
+                  <span>Demander le tarif via le chat</span>
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
+                  <div className="flex items-baseline gap-3">
+                    <span className="font-display font-black text-3xl text-[#14202C] tabular-nums">
+                      {formatMoney(displayPriceFcfa * quantity)}
+                    </span>
+                    {displayOldPriceFcfa && (
+                      <span className="text-base text-slate-400 line-through tabular-nums">
+                        {formatMoney(displayOldPriceFcfa * quantity)}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="inline-flex items-center border border-slate-200 rounded-xl bg-white">
+                    <button
+                      type="button"
+                      onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                      aria-label="Diminuer la quantité"
+                      className="p-2.5 text-slate-600 hover:text-[#14202C] cursor-pointer"
+                    >
+                      <Minus className="w-4 h-4" />
+                    </button>
+                    <span className="px-4 text-sm font-bold tabular-nums">{quantity}</span>
+                    <button
+                      type="button"
+                      onClick={() => setQuantity((q) => q + 1)}
+                      aria-label="Augmenter la quantité"
+                      className="p-2.5 text-slate-600 hover:text-[#14202C] cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Dual CTA Buttons */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleAdd(false)}
+                    className="py-3.5 px-6 rounded-xl bg-[#F7941D] hover:bg-[#E07B0A] text-white font-display font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer"
+                  >
+                    <ShoppingCart className="w-4 h-4" />
+                    <span>Au panier</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAdd(true)}
+                    className="py-3.5 px-6 rounded-xl bg-[#00A8E8] hover:bg-[#0082B8] text-white font-display font-bold text-sm transition-colors shadow-sm cursor-pointer"
+                  >
+                    Acheter maintenant
+                  </button>
+                </div>
+              </>
+            )}
+
+            {product.warningNote && (
+              <div className="rounded-xl bg-amber-50 border border-amber-200 p-3.5 flex items-start gap-3 text-xs text-amber-950">
+                <Info className="w-4 h-4 text-[#F7941D] shrink-0 mt-0.5" />
+                <p className="whitespace-pre-line leading-relaxed">{product.warningNote}</p>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Description / Activation / Reviews Card */}
+      <section className="max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 pt-10">
+        <div className="bg-white rounded-3xl border border-slate-100 shadow-xs p-6 sm:p-8 space-y-6">
+          <div className="flex flex-wrap gap-2 border-b border-slate-100 pb-4">
+            {[
+              { id: 'description' as const, label: 'Description' },
+              { id: 'activation' as const, label: "Guide d'activation" },
+              { id: 'reviews' as const, label: `Avis clients (${productReviews.length})` },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                  activeTab === tab.id
+                    ? 'bg-[#14202C] text-white'
+                    : 'bg-slate-100 text-slate-600 hover:text-[#14202C]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {activeTab === 'description' && (
+            <div className="space-y-3 text-sm text-slate-600 leading-relaxed">
+              <h2 className="font-display font-bold text-lg text-[#14202C]">À propos de {product.title}</h2>
+              <p className="whitespace-pre-line">{product.description}</p>
+            </div>
+          )}
+
+          {activeTab === 'activation' && (
+            <div className="space-y-4">
+              <h2 className="font-display font-bold text-lg text-[#14202C]">Comment activer votre achat ?</h2>
+              <ol className="space-y-3">
+                {product.activationSteps.map((stepText, idx) => (
+                  <li key={idx} className="flex items-start gap-3 text-sm text-slate-700">
+                    <span className="w-6 h-6 rounded-full bg-[#00A8E8] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                      {idx + 1}
+                    </span>
+                    <span>{stepText}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+
+          {activeTab === 'reviews' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+              <div className="lg:col-span-7 space-y-4">
+                {productReviews.length === 0 ? (
+                  <p className="text-sm text-slate-500">Soyez le premier à laisser un avis sur ce produit.</p>
+                ) : (
+                  productReviews.map((rev) => (
+                    <div key={rev.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-sm text-[#14202C]">{rev.author}</span>
+                        <span className="text-xs text-slate-400">{rev.date}</span>
+                      </div>
+                      <div className="flex items-center text-amber-400">
+                        {Array.from({ length: rev.rating }).map((_, i) => (
+                          <Star key={i} className="w-3.5 h-3.5 fill-amber-400" />
+                        ))}
+                      </div>
+                      <p className="text-sm text-slate-600">{rev.comment}</p>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <form onSubmit={handleReviewSubmit} className="lg:col-span-5 bg-slate-50 rounded-2xl p-5 space-y-3">
+                <h3 className="font-display font-bold text-sm text-[#14202C]">Laisser un avis vérifié</h3>
+                <input
+                  type="text"
+                  value={reviewAuthor}
+                  onChange={(e) => setReviewAuthor(e.target.value)}
+                  placeholder="Votre prénom (ex: Moussa D.)"
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:border-[#00A8E8]"
+                />
+                <div className="flex items-center gap-1">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setReviewRating(star)}
+                      aria-label={`${star} étoiles`}
+                      className="p-1 cursor-pointer"
+                    >
+                      <Star
+                        className={`w-5 h-5 ${
+                          star <= reviewRating ? 'text-amber-400 fill-amber-400' : 'text-slate-300'
+                        }`}
+                      />
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  rows={3}
+                  required
+                  value={reviewText}
+                  onChange={(e) => setReviewText(e.target.value)}
+                  placeholder="Partagez votre expérience avec Digital World BF..."
+                  className="w-full p-3 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:border-[#00A8E8]"
+                />
+                <button
+                  type="submit"
+                  className="w-full py-2.5 rounded-xl bg-[#00A8E8] hover:bg-[#0082B8] text-white text-xs font-bold cursor-pointer"
+                >
+                  Publier mon avis
+                </button>
+              </form>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Related Products */}
+      {relatedProducts.length > 0 && (
+        <section className="max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 pt-12 space-y-5">
+          <h2 className="font-display font-extrabold text-xl text-[#14202C]">Produits similaires</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {relatedProducts.map((p) => (
+              <ProductCard key={p.id} product={p} variant="grid" />
+            ))}
+          </div>
+        </section>
+      )}
+    </main>
+  );
+};

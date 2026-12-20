@@ -1,0 +1,8 @@
+{
+  "name": "Remix Senpremium",
+  "description": "Digital World BF — Service de vente de produits digitaux, abonnements et services divers en ligne pour le Burkina Faso, la Côte d'Ivoire, le Sénégal, le Bénin, le Mali, la Guinée Conakry et le Togo. Paiement Orange Money, Moov Money et Wave Burkina.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

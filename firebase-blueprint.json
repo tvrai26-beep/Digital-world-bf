@@ -1,0 +1,187 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil client Digital World BF stocké dans Firestore.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "country": {
+          "type": "string",
+          "enum": ["Burkina Faso", "Côte d'Ivoire", "Sénégal", "Bénin", "Mali", "Guinée Conakry", "Togo"]
+        },
+        "referralCode": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "email", "referralCode", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Commande client avec validation manuelle de paiement Mobile Money et livraison par l'administrateur.",
+      "type": "object",
+      "properties": {
+        "orderCode": { "type": "string", "maxLength": 40, "pattern": "^[A-Z0-9\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "maxLength": 100 },
+        "customerEmail": { "type": "string", "format": "email", "maxLength": 180 },
+        "customerPhone": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "country": {
+          "type": "string",
+          "enum": ["Burkina Faso", "Côte d'Ivoire", "Sénégal", "Bénin", "Mali", "Guinée Conakry", "Togo"]
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["orange_money_bf", "moov_money_bf", "wave_bf", "binance_pay", "bybit_pay", "usdt_bep20"]
+        },
+        "paymentReference": { "type": "string", "minLength": 3, "maxLength": 100 },
+        "totalFcfa": { "type": "number" },
+        "currency": { "type": "string", "enum": ["FCFA", "EUR", "USD"] },
+        "status": {
+          "type": "string",
+          "enum": ["en_attente", "paiement_valide", "en_traitement", "livre", "rejete"]
+        },
+        "items": { "type": "array", "description": "Liste bornée de 1 à 20 articles commandés." },
+        "deliveredContent": { "type": "string", "maxLength": 4000 },
+        "adminNote": { "type": "string", "maxLength": 1000 },
+        "emailStatus": { "type": "string", "enum": ["non_envoye", "envoye", "en_attente_config"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "orderCode",
+        "userId",
+        "customerName",
+        "customerEmail",
+        "customerPhone",
+        "country",
+        "paymentMethod",
+        "paymentReference",
+        "totalFcfa",
+        "currency",
+        "status",
+        "items",
+        "deliveredContent",
+        "adminNote",
+        "emailStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Notification en temps réel envoyée au client lors des changements d'état de commande ou de support.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "type": { "type": "string", "enum": ["paiement", "traitement", "livraison", "rejet", "support"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "orderId", "title", "message", "type", "read", "createdAt"]
+    },
+    "KbArticle": {
+      "title": "KbArticle",
+      "description": "Article de la base de connaissances qui alimente le chat d'assistance automatisé.",
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": ["paiement", "commande", "livraison", "compte", "activation", "general"]
+        },
+        "title": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "keywords": { "type": "string", "maxLength": 400 },
+        "answer": { "type": "string", "minLength": 5, "maxLength": 2500 },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["category", "title", "keywords", "answer", "published", "createdAt", "updatedAt"]
+    },
+    "SupportQuestion": {
+      "title": "SupportQuestion",
+      "description": "Question posée via le chat d'assistance quand aucune réponse n'existe encore en base.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "maxLength": 100 },
+        "customerEmail": { "type": "string", "format": "email", "maxLength": 180 },
+        "question": { "type": "string", "minLength": 3, "maxLength": 1200 },
+        "answer": { "type": "string", "maxLength": 2500 },
+        "messages": {
+          "type": "array",
+          "description": "Fil de discussion optionnel (1 à 100 messages { sender: 'client'|'admin', text, createdAtMs }). Compatible avec les anciens tickets sans ce champ."
+        },
+        "status": { "type": "string", "enum": ["ouvert", "repondu"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "customerName", "customerEmail", "question", "answer", "status", "createdAt", "updatedAt"]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Paramètres boutique modifiables par l'administrateur (codes USSD, délais, pays).",
+      "type": "object",
+      "properties": {
+        "orangeMoneyCode": { "type": "string", "maxLength": 200 },
+        "orangeMoneyNumber": { "type": "string", "maxLength": 60 },
+        "moovMoneyCode": { "type": "string", "maxLength": 200 },
+        "moovMoneyNumber": { "type": "string", "maxLength": 60 },
+        "waveInstructions": { "type": "string", "maxLength": 300 },
+        "waveNumber": { "type": "string", "maxLength": 60 },
+        "binancePayId": { "type": "string", "maxLength": 120 },
+        "bybitUid": { "type": "string", "maxLength": 120 },
+        "usdtBep20Address": { "type": "string", "maxLength": 160 },
+        "cryptoInstructions": { "type": "string", "maxLength": 400 },
+        "deliveryDelayNote": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "orangeMoneyCode",
+        "orangeMoneyNumber",
+        "moovMoneyCode",
+        "moovMoneyNumber",
+        "waveInstructions",
+        "waveNumber",
+        "deliveryDelayNote",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profils utilisateurs privés (PII strictement restreint au propriétaire et à l'administrateur)."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Documents marqueurs des administrateurs supplémentaires (écriture interdite côté client)."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Commandes clients et suivi de validation / livraison."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Notifications en temps réel destinées aux clients."
+    },
+    "/kb_articles/{articleId}": {
+      "schema": { "$ref": "#/entities/KbArticle" },
+      "description": "Base de connaissances du chat d'assistance."
+    },
+    "/support_questions/{questionId}": {
+      "schema": { "$ref": "#/entities/SupportQuestion" },
+      "description": "Questions posées par les clients connectés via le chat."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Paramètres globaux de paiement Mobile Money et de livraison."
+    }
+  }
+}
