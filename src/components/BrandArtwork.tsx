@@ -52,6 +52,7 @@ interface BrandBadgeProps {
 }
 
 export const PAYMENT_LOGO_IMAGES = {
+  orange_money_bf: '/assets/aistudio/images_or_d1df75b3.jpg',
   moov_money_bf: '/assets/aistudio/moov_money_bc6b3bbc.jpg',
   wave_bf: '/assets/aistudio/3cb80983f425e03ccf221fadaed7a458_bf6c3823.jpg',
   binance_pay: '/assets/aistudio/a7cb05ecefd50286f1869ce0417d55dd_3b9dccdb.jpg',

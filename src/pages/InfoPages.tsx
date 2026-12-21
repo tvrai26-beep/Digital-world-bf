@@ -18,7 +18,7 @@ export const InfoPage: React.FC<{ page: 'refund' | 'cgu' | 'blog' }> = ({ page }
             <p className="text-sm text-slate-600 leading-relaxed">
               En raison de la nature numérique de nos produits et abonnements (TV &amp; VOD, streaming, musique, logiciels, IA et VPN),
               un accès déjà livré et validé ne peut être repris, sauf défaut technique avéré. Dans ce cas,
-              Digital World BF remplace ou rembourse le montant payé via Orange Money, Moov Money ou Wave Burkina.
+              Digital World BF remplace ou rembourse le montant payé via Orange Money, Moov Money, Wave ou Crypto.
             </p>
             <h2 className="font-display font-bold text-lg text-[#14202C] pt-2">2. Abonnements &amp; Marketplace</h2>
             <p className="text-sm text-slate-600 leading-relaxed">
@@ -44,14 +44,23 @@ export const InfoPage: React.FC<{ page: 'refund' | 'cgu' | 'blog' }> = ({ page }
             <h2 className="font-display font-bold text-lg text-[#14202C] pt-2">2. Compte obligatoire &amp; Validation</h2>
             <p className="text-sm text-slate-600 leading-relaxed">
               La création d’un compte client est obligatoire pour passer commande. Chaque paiement Mobile Money
-              (Orange Money Burkina, Moov Money Burkina, Wave Burkina) est vérifié manuellement avant l’envoi du produit sur le site et par e-mail.
+              (Orange Money, Moov Money, Wave selon votre pays en Afrique de l’Ouest) ou Crypto (Binance Pay, Bybit, USDT BEP20)
+              est vérifié manuellement avant l’envoi du produit sur le site et par e-mail.
             </p>
           </article>
         )}
 
         {page === 'blog' && (
           <div className="space-y-6">
-            <h1 className="font-display font-black text-2xl sm:text-3xl text-[#14202C]">Blog &amp; Guides Digital World BF</h1>
+            <div className="space-y-2">
+              <h1 className="font-display font-black text-2xl sm:text-3xl text-[#14202C]">
+                Blog &amp; Guides Digital World BF
+              </h1>
+              <p className="text-sm text-slate-600">
+                Tutoriels pratiques pour l’Afrique de l’Ouest (Burkina Faso, Côte d’Ivoire, Sénégal, Bénin, Mali, Togo, Guinée) :
+                streaming, IA, VPN, Telegram et retraits créateurs Mobile Money.
+              </p>
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {[
                 {
@@ -59,28 +68,70 @@ export const InfoPage: React.FC<{ page: 'refund' | 'cgu' | 'blog' }> = ({ page }
                   date: 'Décembre 2026',
                   excerpt:
                     'Smart TV, Android TV, TV Box, smartphone ou PC : suivez notre guide rapide pour profiter de vos chaînes et films dès la validation de votre paiement.',
-                  ctaId: 'abonnement-iptv-premium',
+                  ctaHref: '/subscription/abonnement-iptv-premium',
+                },
+                {
+                  title: 'Comment payer Netflix 4K avec Orange Money, Moov Money ou Wave en Afrique de l’Ouest',
+                  date: 'Décembre 2026',
+                  excerpt:
+                    'Regardez vos séries et films Netflix Ultra HD sans carte Visa depuis Ouagadougou, Abidjan, Dakar, Cotonou, Bamako ou Lomé.',
+                  ctaHref: '/subscription/netflix-1m-4k-global',
+                },
+                {
+                  title: 'Retrait TikTok, Facebook, YouTube & CapCut vers Mobile Money : guide créateurs',
+                  date: 'Décembre 2026',
+                  excerpt:
+                    'Vous monétisez vos vidéos en Afrique de l’Ouest ? Faites-vous accompagner pour retirer vos gains en toute sécurité vers Orange Money, Moov ou Wave.',
+                  ctaHref: '/faq',
+                },
+                {
+                  title: 'ChatGPT Plus & Go sans carte bancaire internationale (paiement FCFA)',
+                  date: 'Décembre 2026',
+                  excerpt:
+                    'Activez ChatGPT Plus ou ChatGPT Go en quelques minutes pour travailler, étudier et créer plus vite grâce au paiement local Mobile Money.',
+                  ctaHref: '/subscription/chatgpt-plus-1m',
+                },
+                {
+                  title: 'Création & récupération de compte Telegram personnel (numéro réel uniquement)',
+                  date: 'Décembre 2026',
+                  excerpt:
+                    'Créez ou récupérez un compte Telegram fiable sur votre vrai numéro personnel — idéal pour sécuriser vos échanges et vos chaînes.',
+                  ctaHref: '/subscription/telegram-compte-personnel',
+                },
+                {
+                  title: 'Telegram Stars & Telegram Premium en FCFA par @username',
+                  date: 'Décembre 2026',
+                  excerpt:
+                    'Achetez vos Telegram Stars ou passez à Telegram Premium sans carte internationale, avec livraison rapide directement sur votre @username.',
+                  ctaHref: '/subscription/telegram-stars',
                 },
                 {
                   title: 'Canva Pro sur votre propre e-mail : activer votre accès créatif en quelques minutes',
                   date: 'Novembre 2026',
                   excerpt:
                     'Débloquez les modèles premium, le détourage IA et le kit de marque sans carte bancaire internationale grâce au paiement Mobile Money.',
-                  ctaId: 'canva-pro-team-edu-1y',
+                  ctaHref: '/subscription/canva-pro-team-edu-1y',
                 },
                 {
                   title: 'CapCut Pro : exporter vos vidéos en 4K sans filigrane depuis l’Afrique de l’Ouest',
                   date: 'Novembre 2026',
                   excerpt:
                     'Sous-titres automatiques illimités, effets Pro et outils IA pour vos contenus au Burkina Faso, Côte d’Ivoire, Sénégal, Bénin, Mali, Guinée et Togo.',
-                  ctaId: 'capcut-pro-1m',
+                  ctaHref: '/subscription/capcut-pro-1m',
                 },
                 {
                   title: 'Google Gemini AI Pro 12 mois : boostez votre productivité avec l’IA',
                   date: 'Octobre 2026',
                   excerpt:
                     'Accédez aux modèles avancés Gemini, à l’intégration Docs/Gmail et au stockage cloud pendant 12 mois complets.',
-                  ctaId: '69a753311965fe86626520a7',
+                  ctaHref: '/subscription/69a753311965fe86626520a7',
+                },
+                {
+                  title: 'Surfshark VPN & NordVPN : protéger sa connexion et débloquer ses contenus en Afrique',
+                  date: 'Octobre 2026',
+                  excerpt:
+                    'Naviguez en toute sécurité sur mobile, PC et Smart TV avec les meilleurs VPN payés simplement par Mobile Money ou Crypto.',
+                  ctaHref: '/subscription/662c573d7c6f78fa8e417479',
                 },
               ].map((post) => (
                 <article
@@ -92,13 +143,16 @@ export const InfoPage: React.FC<{ page: 'refund' | 'cgu' | 'blog' }> = ({ page }
                     <h2 className="font-display font-bold text-lg text-[#14202C] leading-snug">{post.title}</h2>
                     <p className="text-sm text-slate-600 leading-relaxed">{post.excerpt}</p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/subscription/${post.ctaId}`)}
+                  <a
+                    href={post.ctaHref}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigate(post.ctaHref);
+                    }}
                     className="text-left text-xs font-bold text-[#E31B23] hover:underline cursor-pointer"
                   >
                     Voir l’offre associée →
-                  </button>
+                  </a>
                 </article>
               ))}
             </div>

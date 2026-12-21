@@ -42,7 +42,8 @@
 .animate-sen-marquee {
   display: flex;
   width: max-content;
-  animation: sen-marquee 32s linear infinite;
+  will-change: transform;
+  animation: sen-marquee 52s linear infinite;
 }
 
 .animate-sen-marquee:hover {
@@ -51,7 +52,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .animate-sen-marquee {
-    animation: none;
+    animation-duration: 72s;
   }
 }
 

@@ -4,9 +4,11 @@ import {
   Bell,
   Gift,
   Menu,
+  MessageSquare,
   Search,
   ShieldCheck,
   ShoppingCart,
+  Sparkles,
   User,
   X,
 } from 'lucide-react';
@@ -26,12 +28,29 @@ export const Navbar: React.FC = () => {
     markNotificationRead,
     markAllNotificationsRead,
     products,
+    setChatOpen,
   } = useStore();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [withdrawalBannerDismissed, setWithdrawalBannerDismissed] = useState(() => {
+    try {
+      return sessionStorage.getItem('dwb_withdrawal_notif_dismissed') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const dismissWithdrawalBanner = () => {
+    setWithdrawalBannerDismissed(true);
+    try {
+      sessionStorage.setItem('dwb_withdrawal_notif_dismissed', '1');
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   const totalItems = useMemo(() => cart.reduce((sum, item) => sum + item.quantity, 0), [cart]);
 
@@ -218,9 +237,28 @@ export const Navbar: React.FC = () => {
                       )}
                     </div>
                     <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNotifOpen(false);
+                          setChatOpen(true);
+                        }}
+                        className="w-full text-left px-4 py-3 bg-emerald-50/80 hover:bg-emerald-100/70 transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-xs font-bold text-[#007D3A] inline-flex items-center gap-1.5">
+                            <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                            Bonne nouvelle !
+                          </p>
+                          <span className="w-2 h-2 rounded-full bg-[#009E49] shrink-0 mt-1" />
+                        </div>
+                        <p className="text-[11px] text-slate-700 mt-0.5 leading-relaxed">
+                          Nous vous assistons pour vos retraits sur TikTok, Facebook, YouTube et CapCut vers Mobile Money. Cliquez pour ouvrir le chat.
+                        </p>
+                      </button>
                       {notifications.length === 0 ? (
                         <p className="p-4 text-xs text-slate-500 text-center">
-                          Aucune notification pour le moment.
+                          Aucune autre notification pour le moment.
                         </p>
                       ) : (
                         notifications.slice(0, 8).map((n) => (
@@ -349,31 +387,95 @@ export const Navbar: React.FC = () => {
         </div>
       )}
 
-      {/* Marquee Banner */}
+      {/* Marquee Banner (calm dark navy, smooth infinite scroll, pauses on hover) */}
       <div
-        role="alert"
+        role="region"
         aria-label="Informations Digital World BF"
-        className="w-full overflow-hidden bg-gradient-to-r from-[#B91C1C] via-[#DC2626] to-[#E31B23] text-white py-1.5"
+        className="w-full overflow-hidden bg-[#14202C] text-slate-100 py-2 border-b border-white/10"
       >
         <div className="animate-sen-marquee">
-          {Array.from({ length: 8 }).map((_, idx) => (
-            <div
-              key={idx}
-              className="flex items-center gap-3 px-6 text-xs font-medium whitespace-nowrap"
-            >
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#F5B700]" aria-hidden="true" />
-              <span>
-                <strong className="font-bold">Digital World BF :</strong> Service de vente de produits
-                digitaux, abonnements et services divers en ligne. Paiement Orange Money, Moov Money
-                &amp; Wave Burkina.
-              </span>
-              <span aria-hidden="true" className="opacity-80 text-[#F5B700]">
-                ★
-              </span>
+          {[0, 1].map((trackIdx) => (
+            <div key={trackIdx} className="flex items-center shrink-0">
+              <div className="flex items-center gap-3 px-8 text-xs sm:text-[13px] font-medium tracking-[0.01em] whitespace-nowrap">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#F5B700]" aria-hidden="true" />
+                <span>
+                  <strong className="font-bold text-white">Digital World BF :</strong> Service de
+                  vente de produits digitaux, abonnements et services divers en ligne. Paiement
+                  Orange Money, Moov Money, Wave &amp; Crypto.
+                </span>
+                <span aria-hidden="true" className="text-[#F5B700]/80 pl-3">
+                  •
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setChatOpen(true)}
+                className="flex items-center gap-2.5 px-8 text-xs sm:text-[13px] font-medium tracking-[0.01em] whitespace-nowrap cursor-pointer text-slate-100 hover:text-white group"
+              >
+                <Sparkles className="w-3.5 h-3.5 shrink-0 text-[#34D399]" aria-hidden="true" />
+                <span>
+                  <strong className="font-bold text-white">Bonne nouvelle :</strong> assistance pour
+                  vos retraits TikTok, Facebook, YouTube et CapCut vers Mobile Money —{' '}
+                  <span className="text-[#34D399] font-bold underline decoration-[#34D399]/70 underline-offset-2 group-hover:text-emerald-200">
+                    Ouvrir le chat
+                  </span>
+                </span>
+                <span aria-hidden="true" className="text-[#F5B700]/80 pl-3">
+                  •
+                </span>
+              </button>
+              <div className="flex items-center gap-3 px-8 text-xs sm:text-[13px] font-medium tracking-[0.01em] whitespace-nowrap">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#F5B700]" aria-hidden="true" />
+                <span>
+                  <strong className="font-bold text-white">Digital World BF :</strong> Service de
+                  vente de produits digitaux, abonnements et services divers en ligne. Paiement
+                  Orange Money, Moov Money, Wave &amp; Crypto.
+                </span>
+                <span aria-hidden="true" className="text-[#F5B700]/80 pl-3">
+                  •
+                </span>
+              </div>
             </div>
           ))}
         </div>
       </div>
+
+      {/* Clickable Site Notification: Creator Withdrawals -> Mobile Money */}
+      {!withdrawalBannerDismissed && (
+        <div
+          role="status"
+          className="w-full bg-[#F0F9F4] text-[#14202C] border-b border-emerald-200"
+        >
+          <div className="max-w-[1320px] mx-auto px-3 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-2.5 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => setChatOpen(true)}
+              className="flex-1 min-w-0 flex flex-wrap sm:flex-nowrap items-center justify-center sm:justify-start gap-x-3 gap-y-1.5 text-left cursor-pointer group"
+            >
+              <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#009E49] text-white shrink-0 shadow-xs">
+                <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
+              </span>
+              <span className="text-xs sm:text-[13px] font-medium text-[#14202C] leading-snug">
+                <strong className="font-extrabold text-[#006B31]">Bonne nouvelle !</strong> Nous
+                vous assistons pour vos retraits sur{' '}
+                <strong className="font-bold">TikTok, Facebook, YouTube et CapCut</strong> vers{' '}
+                <strong className="font-bold">Mobile Money</strong>.
+              </span>
+              <span className="text-xs font-bold text-white bg-[#007D3A] group-hover:bg-[#006630] transition-colors px-3 py-1 rounded-full whitespace-nowrap shrink-0 shadow-xs">
+                Aller au chat →
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={dismissWithdrawalBanner}
+              aria-label="Fermer la notification"
+              className="p-1.5 rounded-lg text-slate-500 hover:text-[#14202C] hover:bg-emerald-100/80 transition-colors shrink-0 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
     </header>
   );
 };

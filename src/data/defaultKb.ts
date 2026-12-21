@@ -11,7 +11,7 @@ export const DEFAULT_KB_ARTICLES: Array<{
     title: 'Quels moyens de paiement acceptez-vous ?',
     keywords: 'payer paiement orange money moov wave burkina mobile money binance bybit usdt bep20 crypto moyen',
     answer:
-      'Digital World BF accepte Orange Money Burkina, Moov Money Burkina, Wave Burkina, Binance Pay, Bybit Pay et USDT (réseau BEP20). Lors du passage en caisse, sélectionnez votre moyen de paiement pour afficher les instructions exactes, effectuez le transfert puis saisissez votre référence ou TXID de transaction.',
+      'Digital World BF accepte Orange Money, Moov Money, Wave, Binance Pay, Bybit Pay et USDT (réseau BEP20). Lors du passage en caisse, sélectionnez votre pays et votre moyen de paiement pour afficher les instructions exactes. Avant tout paiement en crypto, demandez-nous d’abord le prix exact en crypto afin que nous vous le communiquions avant votre transfert.',
   },
   {
     category: 'livraison',

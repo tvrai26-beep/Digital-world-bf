@@ -68,7 +68,7 @@ const HOW_IT_WORKS_JOIN = [
   {
     num: '02',
     title: 'Paiement Mobile Money',
-    desc: 'Sélectionnez votre pays et payez via Orange Money Burkina, Moov Money Burkina ou Wave Burkina.',
+    desc: 'Sélectionnez votre pays et payez via Orange Money, Moov Money, Wave ou Crypto.',
     bg: 'bg-[#FEF6E0]',
     badge: 'bg-[#F5B700]',
   },
@@ -140,7 +140,7 @@ export const HomePage: React.FC = () => {
             <span className="block text-[#009E49] mt-1">&amp; services divers en ligne.</span>
           </h1>
           <p className="max-w-2xl mx-auto text-sm sm:text-base text-slate-600 leading-relaxed">
-            Service de vente de produits digitaux, abonnements (TV &amp; VOD, Netflix, Prime Video, Canva Pro, CapCut, IA, VPN…) et services divers en ligne. Payez par Orange Money, Moov Money ou Wave Burkina, suivez la validation sur votre compte et recevez votre commande sur le site et par e-mail.
+            Service de vente de produits digitaux, abonnements (TV &amp; VOD, Netflix, Prime Video, Canva Pro, CapCut, IA, VPN, Telegram…) et services divers en ligne. Payez par Orange Money, Moov Money, Wave ou Crypto, suivez la validation sur votre compte et recevez votre commande sur le site et par e-mail.
           </p>
 
           {/* 5 Fanned Featured Cards */}
@@ -190,7 +190,7 @@ export const HomePage: React.FC = () => {
           <ul aria-label="Nos engagements" className="flex flex-wrap items-center justify-center gap-3 pt-1">
             {[
               { icon: Zap, color: 'text-[#E31B23]', label: 'Validation rapide' },
-              { icon: CreditCard, color: 'text-[#009E49]', label: 'Orange · Moov · Wave BF' },
+              { icon: CreditCard, color: 'text-[#009E49]', label: 'Orange · Moov · Wave · Crypto' },
               { icon: MessageCircle, color: 'text-emerald-700', label: 'Chat d’assistance 7j/7' },
             ].map((item) => {
               const Icon = item.icon;
@@ -691,7 +691,7 @@ export const HomePage: React.FC = () => {
               Digital World BF est un service de vente de produits digitaux, d’abonnements (TV &amp; VOD, Netflix, Prime
               Video, ChatGPT, Canva Pro, CapCut Pro, Google Gemini AI, VPN…) et de services divers en ligne au
               Burkina Faso, Côte d’Ivoire, Sénégal, Bénin, Mali, Guinée Conakry et Togo. Paiement sécurisé par Orange Money,
-              Moov Money, Wave Burkina, Binance Pay, Bybit Pay et USDT (BEP20).
+              Moov Money, Wave, Binance Pay, Bybit Pay et USDT (BEP20).
             </p>
           </div>
         </div>
@@ -717,7 +717,7 @@ export const HomePage: React.FC = () => {
             </div>
             <h3 className="font-display font-extrabold text-base">Paiement sécurisé</h3>
             <p className="text-xs sm:text-sm text-white/95 leading-relaxed">
-              Chaque paiement Orange Money, Moov Money ou Wave Burkina est vérifié avant livraison. Vous suivez chaque
+              Chaque paiement Orange Money, Moov Money, Wave ou Crypto est vérifié avant livraison. Vous suivez chaque
               étape en direct depuis votre compte et recevez une notification à chaque mise à jour.
             </p>
           </div>

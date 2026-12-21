@@ -5,6 +5,7 @@ import {
   Copy,
   Globe,
   Lock,
+  MessageSquare,
   Minus,
   Plus,
   ShoppingBag,
@@ -24,7 +25,7 @@ import {
   type PaymentMethod,
   type SupportedCountry,
 } from '../types/senpremium';
-import { calculateCartTotals, formatPrice, isCryptoPaymentMethod, validateCheckoutInput } from '../utils/storeLogic';
+import { calculateCartTotals, isCryptoPaymentMethod, validateCheckoutInput } from '../utils/storeLogic';
 import { BrandLogoMark, PAYMENT_LOGO_IMAGES } from './BrandArtwork';
 
 export const CartDrawer: React.FC = () => {
@@ -40,6 +41,7 @@ export const CartDrawer: React.FC = () => {
     signInWithGoogle,
     storeSettings,
     navigate,
+    setChatOpen,
     showToast,
   } = useStore();
 
@@ -80,7 +82,6 @@ export const CartDrawer: React.FC = () => {
   if (!isCartOpen) return null;
 
   const isCrypto = isCryptoPaymentMethod(paymentMethod);
-  const usdtEstimate = `${(totals.totalFcfa / 600).toFixed(2)} USDT`;
 
   const countryConfig =
     storeSettings.countryPayments?.[country] ?? DEFAULT_COUNTRY_PAYMENTS[country];
@@ -171,7 +172,7 @@ export const CartDrawer: React.FC = () => {
         code: storeSettings.binancePayId,
         copyValue: storeSettings.binancePayId,
         copyToast: 'ID Binance Pay copié !',
-        extraNote: `Sur demande — l’admin vous répond avec le prix exact à payer (estimation indicative : ≈ ${formatPrice(totals.totalFcfa, 'FCFA')}). ${storeSettings.cryptoInstructions}`,
+        extraNote: storeSettings.cryptoInstructions,
       };
     }
     if (paymentMethod === 'bybit_pay') {
@@ -353,6 +354,28 @@ export const CartDrawer: React.FC = () => {
                   </li>
                 </ol>
               </div>
+
+              {completedOrder.items.some((i) => i.productId === 'telegram-compte-personnel') && (
+                <div className="rounded-2xl bg-sky-50 border border-sky-200 p-4 space-y-2.5">
+                  <p className="text-xs font-bold text-sky-950">
+                    Création / Récupération de compte Telegram personnel
+                  </p>
+                  <p className="text-xs text-sky-900 leading-relaxed">
+                    Après paiement, continuez la discussion dans le chat d’assistance pour que notre équipe vous guide étape par étape avec votre propre numéro réel (aucun numéro virtuel).
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeDrawer();
+                      setChatOpen(true);
+                    }}
+                    className="w-full py-2.5 rounded-xl bg-[#0088CC] hover:bg-[#0070A8] text-white font-bold text-xs inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <MessageSquare className="w-4 h-4" />
+                    Continuer la discussion dans le chat
+                  </button>
+                </div>
+              )}
 
               <button
                 type="button"
@@ -538,8 +561,8 @@ export const CartDrawer: React.FC = () => {
                         ? 'Transfert national / code USSD'
                         : `Vers Orange Burkina (${country})`,
                       dot: 'bg-orange-500',
-                      logo: undefined as string | undefined,
-                      logoBg: '',
+                      logo: PAYMENT_LOGO_IMAGES.orange_money_bf as string | undefined,
+                      logoBg: '#EAEAEA',
                     },
                     {
                       id: 'moov_money_bf' as PaymentMethod,
@@ -564,7 +587,7 @@ export const CartDrawer: React.FC = () => {
                     {
                       id: 'binance_pay' as PaymentMethod,
                       label: 'Binance Pay',
-                      sub: 'Sur demande — prix confirmé par l’admin',
+                      sub: 'Demandez le prix en crypto avant paiement',
                       dot: 'bg-[#F0B90B]',
                       logo: PAYMENT_LOGO_IMAGES.binance_pay,
                       logoBg: '#181A20',
@@ -572,7 +595,7 @@ export const CartDrawer: React.FC = () => {
                     {
                       id: 'bybit_pay' as PaymentMethod,
                       label: 'Bybit Pay',
-                      sub: 'Transfert interne par UID (USDT)',
+                      sub: 'Demandez le prix en crypto avant paiement',
                       dot: 'bg-[#14202C]',
                       logo: PAYMENT_LOGO_IMAGES.bybit_pay,
                       logoBg: '#17181E',
@@ -580,7 +603,7 @@ export const CartDrawer: React.FC = () => {
                     {
                       id: 'usdt_bep20' as PaymentMethod,
                       label: 'USDT (BEP20)',
-                      sub: 'Réseau BNB Smart Chain uniquement',
+                      sub: 'Prix en crypto sur demande · Réseau BEP20',
                       dot: 'bg-[#26A17B]',
                       logo: PAYMENT_LOGO_IMAGES.usdt_bep20,
                       logoBg: '#FFFFFF',
@@ -605,8 +628,12 @@ export const CartDrawer: React.FC = () => {
                       >
                         {pm.logo ? (
                           <span
-                            className={`w-8 h-8 rounded-lg overflow-hidden shrink-0 flex items-center justify-center border border-black/5 ${
-                              pm.id === 'usdt_bep20' ? 'rounded-full' : ''
+                            className={`rounded-lg overflow-hidden shrink-0 flex items-center justify-center border border-black/5 ${
+                              pm.id === 'orange_money_bf'
+                                ? 'w-12 h-8 px-1'
+                                : pm.id === 'usdt_bep20'
+                                ? 'w-8 h-8 rounded-full'
+                                : 'w-8 h-8'
                             }`}
                             style={{ backgroundColor: pm.logoBg }}
                           >
@@ -636,29 +663,29 @@ export const CartDrawer: React.FC = () => {
               <div className={`rounded-xl border p-3.5 space-y-2 ${activePaymentInstructions.accent}`}>
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2">
-                    {(paymentMethod === 'moov_money_bf' ||
-                      paymentMethod === 'wave_bf' ||
-                      paymentMethod === 'binance_pay' ||
-                      paymentMethod === 'bybit_pay' ||
-                      paymentMethod === 'usdt_bep20') && (
-                      <span
-                        className={`w-6 h-6 overflow-hidden shrink-0 flex items-center justify-center border border-black/10 ${
-                          paymentMethod === 'usdt_bep20'
-                            ? 'rounded-full bg-white'
-                            : paymentMethod === 'moov_money_bf'
-                            ? 'rounded-md bg-white'
-                            : paymentMethod === 'wave_bf'
-                            ? 'rounded-md bg-[#1DC3FF]'
-                            : 'rounded-md bg-[#181A20]'
-                        }`}
-                      >
-                        <img
-                          src={PAYMENT_LOGO_IMAGES[paymentMethod]}
-                          alt={activePaymentInstructions.label}
-                          className={`w-full h-full ${paymentMethod === 'wave_bf' ? 'object-cover' : 'object-contain'}`}
-                        />
-                      </span>
-                    )}
+                    <span
+                      className={`overflow-hidden shrink-0 flex items-center justify-center border border-black/10 ${
+                        paymentMethod === 'orange_money_bf'
+                          ? 'h-6 w-auto rounded-md bg-[#EAEAEA] px-1'
+                          : paymentMethod === 'usdt_bep20'
+                          ? 'w-6 h-6 rounded-full bg-white'
+                          : paymentMethod === 'moov_money_bf'
+                          ? 'w-6 h-6 rounded-md bg-white'
+                          : paymentMethod === 'wave_bf'
+                          ? 'w-6 h-6 rounded-md bg-[#1DC3FF]'
+                          : 'w-6 h-6 rounded-md bg-[#181A20]'
+                      }`}
+                    >
+                      <img
+                        src={PAYMENT_LOGO_IMAGES[paymentMethod]}
+                        alt={activePaymentInstructions.label}
+                        className={
+                          paymentMethod === 'orange_money_bf'
+                            ? 'h-full w-auto object-contain'
+                            : `w-full h-full ${paymentMethod === 'wave_bf' ? 'object-cover' : 'object-contain'}`
+                        }
+                      />
+                    </span>
                     <span
                       className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${activePaymentInstructions.badge}`}
                     >
@@ -666,15 +693,29 @@ export const CartDrawer: React.FC = () => {
                     </span>
                   </div>
                   <span className="text-xs font-extrabold text-[#14202C] tabular-nums">
-                    {paymentMethod === 'binance_pay'
-                      ? 'Montant : Sur demande (confirmé par l’admin)'
-                      : `Montant : ${
-                          isCrypto
-                            ? `${usdtEstimate} (≈ ${formatPrice(totals.totalFcfa, 'FCFA')})`
-                            : formatMoney(totals.totalFcfa)
-                        }`}
+                    {isCrypto
+                      ? 'Montant : Sur demande'
+                      : `Montant : ${formatMoney(totals.totalFcfa)}`}
                   </span>
                 </div>
+                {isCrypto && (
+                  <div className="rounded-lg bg-amber-100/90 border border-amber-300 px-3 py-2 text-[11px] font-semibold text-amber-950 leading-relaxed space-y-1.5">
+                    <p>
+                      Avant tout paiement en crypto, veuillez nous demander le prix exact en crypto : nous vous le communiquerons avant votre transfert.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCartOpen(false);
+                        setChatOpen(true);
+                      }}
+                      className="inline-flex items-center gap-1 font-bold text-[#007D3A] hover:underline cursor-pointer"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" />
+                      Demander le prix dans le chat
+                    </button>
+                  </div>
+                )}
                 <div className="flex items-center justify-between gap-2 bg-white rounded-lg px-3 py-2 border border-slate-200/80">
                   <code className="text-xs font-mono font-bold text-[#14202C] break-all">
                     {activePaymentInstructions.code}

@@ -1023,33 +1023,137 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     let emailReason: string | undefined;
     const gmailToken = getGmailAccessToken();
 
-    try {
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (gmailToken) {
-        headers.Authorization = `Bearer ${gmailToken}`;
+    const escapeEmailHtml = (raw: string): string =>
+      String(raw ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
+    const utf8ToBase64 = (str: string): string => {
+      const bytes = new TextEncoder().encode(str);
+      let binary = '';
+      for (let i = 0; i < bytes.length; i += 1) {
+        binary += String.fromCharCode(bytes[i]);
       }
-      const resp = await fetch('/api/send-order-email', {
+      return btoa(binary);
+    };
+
+    const sendViaGmailDirect = async (accessToken: string): Promise<{ sent: boolean; reason?: string }> => {
+      const safeTo = String(order.customerEmail ?? '').replace(/[\r\n]+/g, ' ').trim();
+      const safeName = escapeEmailHtml(order.customerName || 'Client');
+      const safeCode = escapeEmailHtml(order.orderCode || 'COMMANDE');
+      const safeContent = escapeEmailHtml(deliveredContent.trim()).replace(/\n/g, '<br/>');
+      const safeNote = escapeEmailHtml(adminNote.trim()).replace(/\n/g, '<br/>');
+      const itemsList = (order.items ?? [])
+        .slice(0, 20)
+        .map(
+          (i) =>
+            `<li><strong>${escapeEmailHtml(String(i.quantity ?? 1))}×</strong> ${escapeEmailHtml(i.title ?? '')}${
+              i.variantLabel ? ` (${escapeEmailHtml(i.variantLabel)})` : ''
+            }</li>`
+        )
+        .join('');
+
+      const subjectRaw = `Digital World BF — Commande #${order.orderCode || 'COMMANDE'} : Livré`.replace(
+        /[\r\n]+/g,
+        ' '
+      );
+      const subjectEncoded = `=?UTF-8?B?${utf8ToBase64(subjectRaw)}?=`;
+      const html = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden;">
+          <div style="background: linear-gradient(90deg, #E31B23, #F5B700, #009E49); height: 6px;"></div>
+          <div style="padding: 28px; color: #14202C;">
+            <h1 style="margin: 0 0 8px; font-size: 22px; color: #14202C;">Digital World BF</h1>
+            <p style="margin: 0 0 20px; font-size: 13px; color: #64748b;">Votre commande <strong>#${safeCode}</strong></p>
+            <p style="font-size: 15px;">Bonjour ${safeName},</p>
+            <p style="font-size: 14px; line-height: 1.6;">
+              Statut actuel de votre commande : <strong style="color: #009E49;">Livré</strong>
+            </p>
+            ${itemsList ? `<ul style="font-size: 14px; padding-left: 20px; color: #334155;">${itemsList}</ul>` : ''}
+            ${
+              safeContent
+                ? `<div style="margin: 20px 0; padding: 16px; background: #f0fdf4; border: 1px solid #86efac; border-radius: 12px;">
+                     <p style="margin: 0 0 8px; font-size: 12px; font-weight: bold; color: #166534; text-transform: uppercase;">Votre produit / code livré</p>
+                     <div style="font-family: monospace; font-size: 14px; color: #14202C; word-break: break-word;">${safeContent}</div>
+                   </div>`
+                : ''
+            }
+            ${
+              safeNote
+                ? `<p style="font-size: 13px; color: #475569; background: #f8fafc; padding: 12px; border-radius: 8px;"><strong>Note :</strong> ${safeNote}</p>`
+                : ''
+            }
+            <p style="margin-top: 24px; font-size: 12px; color: #94a3b8;">
+              Ce message est envoyé automatiquement par Digital World BF. Retrouvez l'historique complet dans votre espace client sur le site.
+            </p>
+          </div>
+        </div>
+      `;
+      const mime = [
+        `To: ${safeTo}`,
+        `Subject: ${subjectEncoded}`,
+        'MIME-Version: 1.0',
+        'Content-Type: text/html; charset=UTF-8',
+        'Content-Transfer-Encoding: base64',
+        '',
+        utf8ToBase64(html),
+      ].join('\r\n');
+      const raw = utf8ToBase64(mime).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+      const gRes = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
         method: 'POST',
-        headers,
-        body: JSON.stringify({
-          to: order.customerEmail,
-          customerName: order.customerName,
-          orderCode: order.orderCode,
-          statusLabel: 'Livré',
-          deliveredContent: deliveredContent.trim(),
-          adminNote: adminNote.trim(),
-          items: order.items,
-        }),
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ raw }),
       });
-      const json = (await resp.json()) as { sent?: boolean; reason?: string };
-      if (json.sent) {
-        emailStatus = 'envoye';
+      if (gRes.status === 401) return { sent: false, reason: 'gmail_token_expired' };
+      if (!gRes.ok) return { sent: false, reason: 'gmail_error' };
+      return { sent: true };
+    };
+
+    try {
+      if (gmailToken) {
+        const directResult = await sendViaGmailDirect(gmailToken);
+        if (directResult.sent) {
+          emailStatus = 'envoye';
+        } else {
+          emailStatus = 'en_attente_config';
+          emailReason = directResult.reason;
+          if (directResult.reason === 'gmail_token_expired') {
+            clearGmailAccessToken();
+            setGmailSenderEmail(null);
+          }
+        }
       } else {
-        emailStatus = 'en_attente_config';
-        emailReason = json.reason;
-        if (json.reason === 'gmail_token_expired' || resp.status === 401) {
-          clearGmailAccessToken();
-          setGmailSenderEmail(null);
+        const resp = await fetch('/api/send-order-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            to: order.customerEmail,
+            customerName: order.customerName,
+            orderCode: order.orderCode,
+            statusLabel: 'Livré',
+            deliveredContent: deliveredContent.trim(),
+            adminNote: adminNote.trim(),
+            items: order.items,
+          }),
+        });
+        const contentType = resp.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          const json = (await resp.json()) as { sent?: boolean; reason?: string };
+          if (json.sent) {
+            emailStatus = 'envoye';
+          } else {
+            emailStatus = 'en_attente_config';
+            emailReason = json.reason;
+          }
+        } else {
+          emailStatus = 'en_attente_config';
+          emailReason = 'email_provider_not_configured';
         }
       }
     } catch {

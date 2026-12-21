@@ -28,7 +28,7 @@ export const PLATFORMS: PlatformItem[] = [
   { id: 'surfshark', name: 'Surfshark', brand: 'surfshark', offerCount: 2, category: 'securite' },
   { id: 'nordvpn', name: 'NordVPN', brand: 'nordvpn', offerCount: 1, category: 'securite' },
   { id: 'picsart', name: 'PicsArt', brand: 'picsart', offerCount: 1, category: 'logiciels' },
-  { id: 'telegram', name: 'Telegram', brand: 'telegram', offerCount: 2, category: 'logiciels' },
+  { id: 'telegram', name: 'Telegram', brand: 'telegram', offerCount: 3, category: 'logiciels' },
 ];
 
 export const PRODUCTS: Product[] = [
@@ -783,6 +783,48 @@ export const PRODUCTS: Product[] = [
       { id: 'tg-premium-3m', label: '3 Mois', sublabel: 'Activation sur votre @username', priceFcfa: 0 },
       { id: 'tg-premium-6m', label: '6 Mois', sublabel: 'Activation sur votre @username', priceFcfa: 0 },
       { id: 'tg-premium-12m', label: '12 Mois', sublabel: 'Activation sur votre @username', priceFcfa: 0 },
+    ],
+  },
+  {
+    id: 'telegram-compte-personnel',
+    title: 'Création & Récupération de compte Telegram personnel',
+    subtitleTag: 'NUMÉRO RÉEL PERSONNEL · PAS DE VIRTUEL',
+    brand: 'telegram',
+    platformName: 'Telegram',
+    category: 'logiciels',
+    categoryLabel: 'Logiciels',
+    typeLabel: 'Assistance personnalisée · Numéro réel uniquement',
+    priceFcfa: 0,
+    priceOnRequest: true,
+    rating: 5.0,
+    reviewCount: 0,
+    isPopular: true,
+    isRecommended: true,
+    optionGroupLabel: 'CHOISISSEZ VOTRE SERVICE',
+    deliveryNote:
+      'Après paiement, continuez la discussion directement dans le chat d’assistance : notre équipe vous guide étape par étape.',
+    warningNote:
+      'Uniquement pour les comptes Telegram associés à votre propre numéro de téléphone réel (aucun numéro virtuel accepté).',
+    description:
+      "Service d’accompagnement complet pour la création ou la récupération de votre compte Telegram personnel avec votre propre numéro de téléphone.\n\nImportant :\n• Ce service concerne exclusivement les comptes Telegram liés à votre propre numéro personnel (carte SIM réelle).\n• Nous n’utilisons pas et ne traitons pas de numéros virtuels.\n\nServices inclus :\n• Création de compte Telegram personnel : configuration et sécurisation guidée avec votre propre numéro.\n• Récupération de compte Telegram personnel : assistance étape par étape pour tenter de retrouver l’accès à votre compte.\n\nAccompagnement après paiement :\n• Dès votre paiement effectué, continuez la discussion dans le chat d’assistance du site afin que notre équipe vous guide pas à pas jusqu’à la finalisation.",
+    activationSteps: [
+      'Choisissez le module souhaité : création ou récupération de compte Telegram personnel.',
+      'Effectuez le paiement (tarif affiché ou confirmé sur demande dans le chat).',
+      'Après paiement, continuez la discussion dans le chat d’assistance pour que notre équipe vous guide étape par étape avec votre propre numéro réel.',
+    ],
+    variants: [
+      {
+        id: 'tg-compte-creation',
+        label: 'Création de compte Telegram personnel',
+        sublabel: 'Avec votre propre numéro réel (pas virtuel)',
+        priceFcfa: 0,
+      },
+      {
+        id: 'tg-compte-recuperation',
+        label: 'Récupération de compte Telegram personnel',
+        sublabel: 'Avec votre propre numéro réel (pas virtuel)',
+        priceFcfa: 0,
+      },
     ],
   },
 ];

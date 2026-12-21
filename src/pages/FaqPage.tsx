@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, CreditCard, HelpCircle, MessageSquare, Search } from 'lucide-react';
 import { FAQ_ITEMS } from '../data/catalog';
 import { useStore } from '../context/StoreContext';
+import { applyPageSeo, clearDynamicJsonLd } from '../utils/seo';
 
 const TOPICS = [
   {
@@ -64,6 +65,30 @@ export const FaqPage: React.FC = () => {
       return true;
     });
   }, [combinedItems, query, selectedTopic]);
+
+  useEffect(() => {
+    applyPageSeo({
+      title: 'FAQ & Aide Mobile Money / Activation | Digital World BF',
+      description:
+        'Réponses sur le paiement Orange Money, Moov Money, Wave, crypto, l’activation de vos abonnements et la livraison sur Digital World BF.',
+      path: '/faq',
+      jsonLd: {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: combinedItems.slice(0, 20).map((item) => ({
+          '@type': 'Question',
+          name: item.question,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: item.answer,
+          },
+        })),
+      },
+    });
+    return () => {
+      clearDynamicJsonLd();
+    };
+  }, [combinedItems]);
 
   return (
     <main className="bg-[#F8FBFF] min-h-screen pb-16">

@@ -448,7 +448,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   bybitUid: '608193763',
   usdtBep20Address: '0x33ca43f5b2e6d9a83db480f7076c076ea65ea15d',
   cryptoInstructions:
-    'Binance Pay (1036871979) : montant sur demande, l’admin vous répond avec le prix exact à payer. Pour Bybit Pay (608193763) et USDT BEP20 (BNB Smart Chain uniquement), envoyez le montant exact puis saisissez votre TXID ou ID de transaction.',
+    'Avant tout paiement en crypto (Binance Pay, Bybit Pay ou USDT BEP20), veuillez nous contacter afin que nous vous donnions le prix exact à payer en crypto. Pour USDT BEP20, utilisez le réseau BNB Smart Chain uniquement, puis saisissez votre TXID ou ID de transaction.',
   deliveryDelayNote: 'Validation du paiement puis livraison directement sur le site et par e-mail après vérification.',
   countryPayments: { ...DEFAULT_COUNTRY_PAYMENTS },
 };

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
+  Copy,
   CreditCard,
   Edit3,
   Heart,
@@ -9,6 +10,8 @@ import {
   MessageSquare,
   Minus,
   Plus,
+  Send,
+  Share2,
   ShoppingCart,
   Star,
   Tag,
@@ -19,6 +22,14 @@ import { useStore } from '../context/StoreContext';
 import type { ProductVariant } from '../types/senpremium';
 import { ProductArtwork } from '../components/BrandArtwork';
 import { ProductCard } from '../components/ProductCard';
+import {
+  applyPageSeo,
+  buildProductKeywords,
+  clearDynamicJsonLd,
+  getOrigin,
+  SITE_URL,
+  WEST_AFRICA_COUNTRIES,
+} from '../utils/seo';
 
 export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }) => {
   const { products, navigate, addToCart, formatMoney, wishlist, toggleWishlist, reviews, addProductReview, user, setChatOpen, saveProduct } = useStore();
@@ -40,6 +51,119 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
     setQuantity(1);
     setEditModalOpen(false);
   }, [product?.id]);
+
+  useEffect(() => {
+    if (!product) return;
+    const origin = getOrigin();
+    const productPath = `/subscription/${product.id}`;
+    const productUrl = `${origin}${productPath}`;
+    const suffix = ' — Orange Money, Moov, Wave.';
+    const rawDesc =
+      product.description?.replace(/\s+/g, ' ').trim() ||
+      `${product.title} disponible sur Digital World BF en Afrique de l'Ouest.`;
+    const maxBody = 160 - suffix.length;
+    const trimmedBody =
+      rawDesc.length > maxBody
+        ? rawDesc.slice(0, maxBody).replace(/\s+\S*$/, '').trimEnd() + '…'
+        : rawDesc;
+    const seoDesc = `${trimmedBody}${suffix}`;
+
+    const positiveVariantPrices = (product.variants ?? [])
+      .map((v) => v.priceFcfa)
+      .filter((p) => p > 0);
+    const hasOfferPrice = positiveVariantPrices.length > 0 || product.priceFcfa > 0;
+    const minOfferPrice =
+      positiveVariantPrices.length > 0 ? Math.min(...positiveVariantPrices) : product.priceFcfa;
+    const priceValidUntil = `${new Date().getFullYear() + 1}-12-31`;
+    const eligibleRegion = WEST_AFRICA_COUNTRIES.map((name) => ({
+      '@type': 'Country',
+      name,
+    }));
+    const availability =
+      product.inStock === false
+        ? 'https://schema.org/OutOfStock'
+        : 'https://schema.org/InStock';
+
+    const productNode: Record<string, unknown> = {
+      '@type': 'Product',
+      name: product.title,
+      description: seoDesc,
+      sku: product.id,
+      category: product.categoryLabel,
+      brand: {
+        '@type': 'Brand',
+        name: product.brand.toUpperCase(),
+      },
+      image: product.imageUrl
+        ? [product.imageUrl.startsWith('http') ? product.imageUrl : `${origin}${product.imageUrl}`]
+        : [`${origin}/assets/aistudio/Couverture_fb_Logo_fd5f7c3e.jpeg`],
+      url: productUrl,
+    };
+
+    if (hasOfferPrice) {
+      if (positiveVariantPrices.length > 1) {
+        productNode.offers = {
+          '@type': 'AggregateOffer',
+          url: productUrl,
+          priceCurrency: 'XOF',
+          lowPrice: Math.min(...positiveVariantPrices),
+          highPrice: Math.max(...positiveVariantPrices),
+          offerCount: positiveVariantPrices.length,
+          priceValidUntil,
+          availability,
+          eligibleRegion,
+        };
+      } else {
+        productNode.offers = {
+          '@type': 'Offer',
+          url: productUrl,
+          priceCurrency: 'XOF',
+          price: minOfferPrice,
+          priceValidUntil,
+          availability,
+          eligibleRegion,
+          seller: { '@type': 'Organization', name: 'Digital World BF', url: origin },
+        };
+      }
+    }
+
+    if (product.reviewCount > 0) {
+      productNode.aggregateRating = {
+        '@type': 'AggregateRating',
+        ratingValue: Number(product.rating.toFixed(1)),
+        reviewCount: product.reviewCount,
+      };
+    }
+
+    const breadcrumbNode: Record<string, unknown> = {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Accueil', item: `${origin}/` },
+        { '@type': 'ListItem', position: 2, name: 'Produits', item: `${origin}/produits` },
+        { '@type': 'ListItem', position: 3, name: product.title, item: productUrl },
+      ],
+    };
+
+    const priceLabel =
+      minOfferPrice > 0
+        ? ` — ${Math.round(minOfferPrice).toLocaleString('fr-FR')} FCFA`
+        : '';
+
+    applyPageSeo({
+      title: `${product.title}${priceLabel} | Digital World BF`,
+      description: seoDesc,
+      keywords: buildProductKeywords(product.title, product.brand, product.categoryLabel),
+      path: productPath,
+      type: 'product',
+      image: product.imageUrl,
+      priceFcfa: minOfferPrice > 0 ? minOfferPrice : undefined,
+      jsonLd: [productNode, breadcrumbNode],
+    });
+
+    return () => {
+      clearDynamicJsonLd();
+    };
+  }, [product]);
 
   if (!product) {
     return (
@@ -63,6 +187,26 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
   const effectivePriceOnRequest = activeVariant
     ? activeVariant.priceFcfa <= 0
     : Boolean(product.priceOnRequest) || product.priceFcfa <= 0;
+  const [linkCopied, setLinkCopied] = useState(false);
+  const shareUrl = `${SITE_URL}/subscription/${product.id}`;
+  const sharePriceText = effectivePriceOnRequest
+    ? 'Prix sur demande'
+    : formatMoney(displayPriceFcfa);
+  const shareText = `${product.title} (${sharePriceText}) — Paiement Orange Money, Moov Money, Wave & Crypto sur Digital World BF !`;
+  const whatsappShareUrl = `https://wa.me/?text=${encodeURIComponent(`${shareText}\n${shareUrl}`)}`;
+  const facebookShareUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`;
+  const telegramShareUrl = `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}`;
+
+  const handleCopyShareLink = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 2200);
+    } catch {
+      setLinkCopied(false);
+    }
+  };
+
   const isWishlisted = wishlist.includes(product.id);
 
   const openVariantEditor = () => {
@@ -416,6 +560,49 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
                 <p className="whitespace-pre-line leading-relaxed">{product.warningNote}</p>
               </div>
             )}
+
+            {/* Viral West Africa Share Bar */}
+            <div className="rounded-2xl bg-white border border-slate-200/80 p-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#14202C]">
+                <Share2 className="w-4 h-4 text-[#009E49]" />
+                <span>Partager cette offre :</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={whatsappShareUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 rounded-lg bg-[#25D366] hover:bg-[#1EBE5B] text-white text-[11px] font-bold transition-colors"
+                >
+                  WhatsApp
+                </a>
+                <a
+                  href={facebookShareUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 rounded-lg bg-[#1877F2] hover:bg-[#1465CC] text-white text-[11px] font-bold transition-colors"
+                >
+                  Facebook
+                </a>
+                <a
+                  href={telegramShareUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 rounded-lg bg-[#0088CC] hover:bg-[#0073AD] text-white text-[11px] font-bold inline-flex items-center gap-1 transition-colors"
+                >
+                  <Send className="w-3 h-3" />
+                  Telegram
+                </a>
+                <button
+                  type="button"
+                  onClick={handleCopyShareLink}
+                  className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-[#14202C] text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                >
+                  {linkCopied ? <Check className="w-3 h-3 text-[#009E49]" /> : <Copy className="w-3 h-3" />}
+                  {linkCopied ? 'Lien copié' : 'Copier le lien'}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </section>

@@ -44,7 +44,7 @@ export const Footer: React.FC = () => {
               </a>
               <p className="text-sm text-slate-300/90 leading-relaxed max-w-xs">
                 Service de vente de produits digitaux, abonnements et services divers en ligne. Payez
-                par Orange Money, Moov Money ou Wave Burkina, suivez la validation et recevez vos
+                par Orange Money, Moov Money, Wave ou Crypto, suivez la validation et recevez vos
                 commandes sur votre compte et par e-mail.
               </p>
               <button
@@ -158,8 +158,8 @@ export const Footer: React.FC = () => {
                   </li>
                   <li>
                     <a
-                      href="/help-center/CGU"
-                      onClick={linkTo('/help-center/CGU')}
+                      href="/help-center/cgu"
+                      onClick={linkTo('/help-center/cgu')}
                       className="hover:text-white transition-colors"
                     >
                       Conditions d’utilisation
@@ -232,24 +232,29 @@ export const Footer: React.FC = () => {
               ))}
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2 shrink-0">
-              <span className="px-2.5 py-1 rounded-md bg-orange-500/20 text-orange-300 font-bold">
-                Orange Money BF
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-orange-500/20 text-orange-300 font-bold">
+                <img
+                  src={PAYMENT_LOGO_IMAGES.orange_money_bf}
+                  alt="Orange Money"
+                  className="w-6 h-4 rounded-sm object-contain bg-[#EAEAEA] px-0.5 shrink-0"
+                />
+                Orange Money
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-sky-500/20 text-sky-300 font-bold">
                 <img
                   src={PAYMENT_LOGO_IMAGES.moov_money_bf}
-                  alt="Moov Money BF"
+                  alt="Moov Money"
                   className="w-4 h-4 rounded-sm object-contain bg-white shrink-0"
                 />
-                Moov Money BF
+                Moov Money
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-cyan-500/20 text-cyan-200 font-bold">
                 <img
                   src={PAYMENT_LOGO_IMAGES.wave_bf}
-                  alt="Wave Burkina"
+                  alt="Wave"
                   className="w-4 h-4 rounded-sm object-cover bg-[#1DC3FF] shrink-0"
                 />
-                Wave Burkina
+                Wave
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-400/20 text-amber-300 font-bold">
                 <img

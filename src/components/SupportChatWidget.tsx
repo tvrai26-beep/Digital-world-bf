@@ -297,7 +297,7 @@ export const SupportChatWidget: React.FC = () => {
         {
           id: `b-saved-${Date.now()}`,
           sender: 'bot',
-          text: 'Merci ! Votre demande a été enregistrée. Vous recevrez une notification dès qu’une réponse sera publiée et l’historique reste consultable à tout moment.',
+          text: 'Merci ! Votre demande a été enregistrée. Vous recevrez une notification dès qu’une réponse sera publiée et l’historique reste consultable à tout moment. Pour continuer la conversation, ouvrez l’onglet Notifications (cloche en haut du site) puis cliquez sur « Voir mon espace client ».',
           createdAtMs: Date.now(),
         },
       ]);

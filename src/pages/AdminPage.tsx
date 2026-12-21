@@ -989,9 +989,16 @@ export const AdminPage: React.FC = () => {
             </div>
 
             <div className="space-y-3 p-4 rounded-2xl bg-orange-50/70 border border-orange-200">
-              <p className="font-display font-bold text-sm text-orange-950">
-                Orange Money · {COUNTRY_FLAGS[selectedCountry]} {selectedCountry}
-              </p>
+              <div className="flex items-center gap-2">
+                <img
+                  src={PAYMENT_LOGO_IMAGES.orange_money_bf}
+                  alt="Orange Money"
+                  className="h-6 w-auto rounded-md object-contain bg-[#EAEAEA] px-1 shrink-0"
+                />
+                <p className="font-display font-bold text-sm text-orange-950">
+                  Orange Money · {COUNTRY_FLAGS[selectedCountry]} {selectedCountry}
+                </p>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -1142,7 +1149,7 @@ export const AdminPage: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    ID Binance Pay (prix confirmé sur demande)
+                    ID Binance Pay
                   </label>
                   <input
                     type="text"
@@ -1156,7 +1163,7 @@ export const AdminPage: React.FC = () => {
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono"
                   />
                   <p className="text-[11px] text-amber-900 mt-1">
-                    Affiché au client avec la mention : sur demande, l’admin répond avec le prix à payer.
+                    Pour tous les paiements crypto (Binance, Bybit, BEP20), le client est invité à demander le prix exact avant de payer.
                   </p>
                 </div>
                 <div>
