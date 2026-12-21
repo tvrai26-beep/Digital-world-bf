@@ -30,16 +30,23 @@ import { isValidSupportImageDataUrl } from '../utils/imageCompress';
 import {
   ADMIN_EMAIL,
   auth,
+  clearGmailAccessToken,
+  connectGmailWithPopup,
   db,
+  getGmailAccessToken,
   googleProvider,
   handleFirestoreError,
   OperationType,
 } from '../lib/firebase';
 import {
+  BURKINA_DEFAULT_PAYMENTS,
+  DEFAULT_COUNTRY_PAYMENTS,
   DEFAULT_STORE_SETTINGS,
   PAYMENT_METHOD_LABELS,
+  SUPPORTED_COUNTRIES,
   type AppNotification,
   type CartItem,
+  type CountryPaymentConfig,
   type CurrencyCode,
   type EmailStatus,
   type KbArticle,
@@ -49,6 +56,7 @@ import {
   type OrderRecord,
   type OrderStatus,
   type PaymentMethod,
+  type Product,
   type Review,
   type StoreSettings,
   type SupportedCountry,
@@ -66,6 +74,8 @@ import {
 interface StoreContextValue {
   route: string;
   navigate: (path: string) => void;
+  goBack: (fallback?: string) => void;
+  canGoBack: boolean;
   currency: CurrencyCode;
   setCurrency: (c: CurrencyCode) => void;
   language: LanguageCode;
@@ -86,6 +96,9 @@ interface StoreContextValue {
   user: UserProfile | null;
   signInWithGoogle: () => Promise<UserProfile | null>;
   signOut: () => Promise<void>;
+  gmailSenderEmail: string | null;
+  connectGmailSender: () => Promise<boolean>;
+  disconnectGmailSender: () => void;
   updateUserProfile: (patch: { name: string; phone?: string; country?: SupportedCountry }) => Promise<void>;
   orders: OrderRecord[];
   submitOrder: (params: {
@@ -130,6 +143,11 @@ interface StoreContextValue {
     offer: Omit<MarketplaceOffer, 'id' | 'hostRating' | 'verified' | 'isNew'>
   ) => void;
   joinMarketplaceOffer: (offerId: string) => void;
+  products: Product[];
+  saveProduct: (product: Product) => void;
+  toggleProductStock: (productId: string) => void;
+  deleteProduct: (productId: string) => void;
+  resetCatalogToDefault: () => void;
   reviews: Review[];
   addProductReview: (review: Omit<Review, 'id' | 'date' | 'avatarBg' | 'verified'>) => void;
   toastMessage: string | null;
@@ -145,6 +163,19 @@ const STORAGE_KEYS = {
   language: 'dwbf_lang_v1',
   marketplace: 'dwbf_marketplace_v1',
   reviews: 'dwbf_reviews_v1',
+  catalog: 'dwbf_catalog_state_v1',
+};
+
+interface CatalogState {
+  overrides: Record<string, Product>;
+  custom: Product[];
+  deletedIds: string[];
+}
+
+const DEFAULT_CATALOG_STATE: CatalogState = {
+  overrides: {},
+  custom: [],
+  deletedIds: [],
 };
 
 function loadJson<T>(key: string, fallback: T): T {
@@ -186,12 +217,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [reviews, setReviews] = useState<Review[]>(() =>
     loadJson(STORAGE_KEYS.reviews, CUSTOMER_REVIEWS)
   );
+  const [catalogState, setCatalogState] = useState<CatalogState>(() =>
+    loadJson<CatalogState>(STORAGE_KEYS.catalog, DEFAULT_CATALOG_STATE)
+  );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Firebase-backed state
   const [authReady, setAuthReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [user, setUser] = useState<UserProfile | null>(null);
+  const [gmailSenderEmail, setGmailSenderEmail] = useState<string | null>(null);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [storeSettings, setStoreSettings] = useState<StoreSettings>(DEFAULT_STORE_SETTINGS);
@@ -199,6 +234,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [supportQuestions, setSupportQuestions] = useState<SupportQuestion[]>([]);
   const seenNotifIdsRef = useRef<Set<string>>(new Set());
   const firstNotifLoadRef = useRef(true);
+  const historyStackRef = useRef<string[]>([]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -209,7 +245,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   useEffect(() => {
     const onPopState = () => {
-      setRoute(window.location.pathname + window.location.search || '/');
+      const next = window.location.pathname + window.location.search || '/';
+      const stack = historyStackRef.current;
+      const idx = stack.lastIndexOf(next);
+      if (idx >= 0) {
+        historyStackRef.current = stack.slice(0, idx);
+      }
+      setRoute(next);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -233,12 +275,87 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.reviews, JSON.stringify(reviews));
   }, [reviews]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.catalog, JSON.stringify(catalogState));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [catalogState]);
+
+  const products = React.useMemo<Product[]>(() => {
+    const deleted = new Set(catalogState.deletedIds || []);
+    const base = PRODUCTS.filter((p) => !deleted.has(p.id)).map(
+      (p) => catalogState.overrides?.[p.id] ?? p
+    );
+    const custom = (catalogState.custom || []).filter((p) => !deleted.has(p.id));
+    return [...custom, ...base];
+  }, [catalogState]);
+
+  const saveProduct = (product: Product) => {
+    const isBase = PRODUCTS.some((p) => p.id === product.id);
+    setCatalogState((prev) => {
+      const deletedIds = (prev.deletedIds || []).filter((id) => id !== product.id);
+      if (isBase) {
+        return {
+          ...prev,
+          deletedIds,
+          overrides: { ...(prev.overrides || {}), [product.id]: product },
+        };
+      }
+      const existingIdx = (prev.custom || []).findIndex((p) => p.id === product.id);
+      const nextCustom =
+        existingIdx >= 0
+          ? prev.custom.map((p) => (p.id === product.id ? product : p))
+          : [product, ...(prev.custom || [])];
+      return { ...prev, deletedIds, custom: nextCustom };
+    });
+    showToast(`Produit enregistré : ${product.title}`);
+  };
+
+  const toggleProductStock = (productId: string) => {
+    const current = products.find((p) => p.id === productId);
+    if (!current) return;
+    const nextInStock = current.inStock === false;
+    saveProduct({ ...current, inStock: nextInStock });
+    showToast(
+      nextInStock
+        ? `${current.title} remis en stock.`
+        : `${current.title} marqué en rupture de stock.`
+    );
+  };
+
+  const deleteProduct = (productId: string) => {
+    const current = products.find((p) => p.id === productId);
+    const isBase = PRODUCTS.some((p) => p.id === productId);
+    setCatalogState((prev) => {
+      const nextOverrides = { ...(prev.overrides || {}) };
+      delete nextOverrides[productId];
+      return {
+        overrides: nextOverrides,
+        custom: (prev.custom || []).filter((p) => p.id !== productId),
+        deletedIds: isBase
+          ? Array.from(new Set([...(prev.deletedIds || []), productId]))
+          : prev.deletedIds || [],
+      };
+    });
+    if (current) {
+      showToast(`Produit supprimé : ${current.title}`);
+    }
+  };
+
+  const resetCatalogToDefault = () => {
+    setCatalogState(DEFAULT_CATALOG_STATE);
+    showToast('Catalogue restauré par défaut.');
+  };
 
   // Auth listener & profile hydration
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (fbUser) => {
       setFirebaseUser(fbUser);
       if (!fbUser) {
+        clearGmailAccessToken();
+        setGmailSenderEmail(null);
         setUser(null);
         setOrders([]);
         setNotifications([]);
@@ -320,23 +437,98 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Load public store settings
   useEffect(() => {
+    const pickConfiguredString = (raw: unknown, fallback: string): string => {
+      if (typeof raw !== 'string') return fallback;
+      const trimmed = raw.trim();
+      if (!trimmed) return fallback;
+      if (trimmed.toLowerCase().includes('à configurer')) return fallback;
+      return trimmed;
+    };
+
     const unsub = onSnapshot(
       doc(db, 'settings', 'store'),
       (snap) => {
         if (snap.exists()) {
           const d = snap.data();
+          const topOrangeCode = pickConfiguredString(d.orangeMoneyCode, BURKINA_DEFAULT_PAYMENTS.orangeMoneyCode);
+          const topOrangeNum = pickConfiguredString(d.orangeMoneyNumber, BURKINA_DEFAULT_PAYMENTS.orangeMoneyNumber);
+          const topMoovCode = pickConfiguredString(d.moovMoneyCode, BURKINA_DEFAULT_PAYMENTS.moovMoneyCode);
+          const topMoovNum = pickConfiguredString(d.moovMoneyNumber, BURKINA_DEFAULT_PAYMENTS.moovMoneyNumber);
+          const topWaveInst = pickConfiguredString(d.waveInstructions, BURKINA_DEFAULT_PAYMENTS.waveInstructions);
+          const topWaveNum = pickConfiguredString(d.waveNumber, BURKINA_DEFAULT_PAYMENTS.waveNumber);
+
+          const rawCp = (d.countryPayments && typeof d.countryPayments === 'object'
+            ? d.countryPayments
+            : {}) as Record<string, Record<string, unknown>>;
+
+          const parsedCp: Partial<Record<SupportedCountry, CountryPaymentConfig>> = {};
+          for (const country of SUPPORTED_COUNTRIES) {
+            const entry = rawCp[country];
+            if (country === 'Burkina Faso') {
+              parsedCp[country] = {
+                orangeMoneyCode: pickConfiguredString(entry?.orangeMoneyCode, topOrangeCode),
+                orangeMoneyNumber: pickConfiguredString(entry?.orangeMoneyNumber, topOrangeNum),
+                moovMoneyCode: pickConfiguredString(entry?.moovMoneyCode, topMoovCode),
+                moovMoneyNumber: pickConfiguredString(entry?.moovMoneyNumber, topMoovNum),
+                waveInstructions: pickConfiguredString(entry?.waveInstructions, topWaveInst),
+                waveNumber: pickConfiguredString(entry?.waveNumber, topWaveNum),
+              };
+            } else if (entry && typeof entry === 'object') {
+              const def = DEFAULT_COUNTRY_PAYMENTS[country];
+              const cfg: CountryPaymentConfig = {
+                orangeMoneyCode:
+                  typeof entry.orangeMoneyCode === 'string' && entry.orangeMoneyCode.trim()
+                    ? entry.orangeMoneyCode.trim().slice(0, 200)
+                    : (def?.orangeMoneyCode ?? ''),
+                orangeMoneyNumber:
+                  typeof entry.orangeMoneyNumber === 'string' && entry.orangeMoneyNumber.trim()
+                    ? entry.orangeMoneyNumber.trim().slice(0, 60)
+                    : (def?.orangeMoneyNumber ?? ''),
+                moovMoneyCode:
+                  typeof entry.moovMoneyCode === 'string' && entry.moovMoneyCode.trim()
+                    ? entry.moovMoneyCode.trim().slice(0, 200)
+                    : (def?.moovMoneyCode ?? ''),
+                moovMoneyNumber:
+                  typeof entry.moovMoneyNumber === 'string' && entry.moovMoneyNumber.trim()
+                    ? entry.moovMoneyNumber.trim().slice(0, 60)
+                    : (def?.moovMoneyNumber ?? ''),
+                waveInstructions:
+                  typeof entry.waveInstructions === 'string' && entry.waveInstructions.trim()
+                    ? entry.waveInstructions.trim().slice(0, 300)
+                    : (def?.waveInstructions ?? ''),
+                waveNumber:
+                  typeof entry.waveNumber === 'string' && entry.waveNumber.trim()
+                    ? entry.waveNumber.trim().slice(0, 60)
+                    : (def?.waveNumber ?? ''),
+              };
+              if (
+                cfg.orangeMoneyCode ||
+                cfg.orangeMoneyNumber ||
+                cfg.moovMoneyCode ||
+                cfg.moovMoneyNumber ||
+                cfg.waveInstructions ||
+                cfg.waveNumber
+              ) {
+                parsedCp[country] = cfg;
+              }
+            } else if (DEFAULT_COUNTRY_PAYMENTS[country]) {
+              parsedCp[country] = { ...DEFAULT_COUNTRY_PAYMENTS[country]! };
+            }
+          }
+
           setStoreSettings({
-            orangeMoneyCode: String(d.orangeMoneyCode || DEFAULT_STORE_SETTINGS.orangeMoneyCode),
-            orangeMoneyNumber: String(d.orangeMoneyNumber || DEFAULT_STORE_SETTINGS.orangeMoneyNumber),
-            moovMoneyCode: String(d.moovMoneyCode || DEFAULT_STORE_SETTINGS.moovMoneyCode),
-            moovMoneyNumber: String(d.moovMoneyNumber || DEFAULT_STORE_SETTINGS.moovMoneyNumber),
-            waveInstructions: String(d.waveInstructions || DEFAULT_STORE_SETTINGS.waveInstructions),
-            waveNumber: String(d.waveNumber || DEFAULT_STORE_SETTINGS.waveNumber),
-            binancePayId: String(d.binancePayId || DEFAULT_STORE_SETTINGS.binancePayId),
-            bybitUid: String(d.bybitUid || DEFAULT_STORE_SETTINGS.bybitUid),
-            usdtBep20Address: String(d.usdtBep20Address || DEFAULT_STORE_SETTINGS.usdtBep20Address),
-            cryptoInstructions: String(d.cryptoInstructions || DEFAULT_STORE_SETTINGS.cryptoInstructions),
+            orangeMoneyCode: parsedCp['Burkina Faso']?.orangeMoneyCode || topOrangeCode,
+            orangeMoneyNumber: parsedCp['Burkina Faso']?.orangeMoneyNumber || topOrangeNum,
+            moovMoneyCode: parsedCp['Burkina Faso']?.moovMoneyCode || topMoovCode,
+            moovMoneyNumber: parsedCp['Burkina Faso']?.moovMoneyNumber || topMoovNum,
+            waveInstructions: parsedCp['Burkina Faso']?.waveInstructions || topWaveInst,
+            waveNumber: parsedCp['Burkina Faso']?.waveNumber || topWaveNum,
+            binancePayId: pickConfiguredString(d.binancePayId, DEFAULT_STORE_SETTINGS.binancePayId),
+            bybitUid: pickConfiguredString(d.bybitUid, DEFAULT_STORE_SETTINGS.bybitUid),
+            usdtBep20Address: pickConfiguredString(d.usdtBep20Address, DEFAULT_STORE_SETTINGS.usdtBep20Address),
+            cryptoInstructions: pickConfiguredString(d.cryptoInstructions, DEFAULT_STORE_SETTINGS.cryptoInstructions),
             deliveryDelayNote: String(d.deliveryDelayNote || DEFAULT_STORE_SETTINGS.deliveryDelayNote),
+            countryPayments: parsedCp,
           });
         }
       },
@@ -520,11 +712,31 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const navigate = (path: string) => {
     if (path !== route) {
+      historyStackRef.current = [...historyStackRef.current.slice(-29), route];
       window.history.pushState({}, '', path);
       setRoute(path);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const goBack = (fallback = '/') => {
+    const stack = historyStackRef.current;
+    if (stack.length > 0) {
+      const prev = stack[stack.length - 1];
+      historyStackRef.current = stack.slice(0, -1);
+      window.history.replaceState({}, '', prev);
+      setRoute(prev);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (route !== fallback) {
+      window.history.replaceState({}, '', fallback);
+      setRoute(fallback);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const canGoBack = historyStackRef.current.length > 0;
 
   const formatMoney = (amountFcfa: number) => formatPrice(amountFcfa, currency);
 
@@ -586,15 +798,62 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         isAdmin,
       };
     } catch (err) {
-      console.error('Google Sign-In error:', err);
+      const code = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code: unknown }).code) : '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        showToast('Fenêtre de connexion fermée.');
+        return null;
+      }
+      if (code === 'auth/popup-blocked') {
+        showToast('Pop-up bloquée par le navigateur. Autorisez les pop-ups puis réessayez.');
+        return null;
+      }
+      if (code === 'auth/unauthorized-domain') {
+        showToast('Domaine non autorisé dans Firebase Authentication.');
+        return null;
+      }
+      console.warn('Google Sign-In error:', code || err);
       showToast('Connexion annulée ou impossible.');
       return null;
     }
   };
 
   const signOut = async () => {
+    clearGmailAccessToken();
+    setGmailSenderEmail(null);
     await firebaseSignOut(auth);
     showToast('Vous êtes déconnecté.');
+  };
+
+  const connectGmailSender = async (): Promise<boolean> => {
+    try {
+      const { email } = await connectGmailWithPopup();
+      setGmailSenderEmail(email);
+      showToast(`Gmail connecté pour l’envoi des e-mails : ${email}`);
+      return true;
+    } catch (err) {
+      const code = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code: unknown }).code) : '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        showToast('Fenêtre Gmail fermée avant la confirmation.');
+        return false;
+      }
+      if (code === 'auth/popup-blocked') {
+        showToast('Pop-up Gmail bloquée. Autorisez les pop-ups puis réessayez.');
+        return false;
+      }
+      if (code === 'auth/unauthorized-domain') {
+        showToast('Ajoutez ce domaine dans Firebase Authentication → Domaines autorisés.');
+        return false;
+      }
+      console.warn('Gmail connect error:', code || err);
+      showToast('Impossible de connecter Gmail. Vérifiez que l’API Gmail est activée.');
+      return false;
+    }
+  };
+
+  const disconnectGmailSender = () => {
+    clearGmailAccessToken();
+    setGmailSenderEmail(null);
+    showToast('Gmail déconnecté pour l’envoi d’e-mails.');
   };
 
   const updateUserProfile = async (patch: {
@@ -762,11 +1021,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }): Promise<{ emailSent: boolean; emailReason?: string }> => {
     let emailStatus: EmailStatus = 'en_attente_config';
     let emailReason: string | undefined;
+    const gmailToken = getGmailAccessToken();
 
     try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (gmailToken) {
+        headers.Authorization = `Bearer ${gmailToken}`;
+      }
       const resp = await fetch('/api/send-order-email', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           to: order.customerEmail,
           customerName: order.customerName,
@@ -783,6 +1047,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       } else {
         emailStatus = 'en_attente_config';
         emailReason = json.reason;
+        if (json.reason === 'gmail_token_expired' || resp.status === 401) {
+          clearGmailAccessToken();
+          setGmailSenderEmail(null);
+        }
       }
     } catch {
       emailStatus = 'en_attente_config';
@@ -809,7 +1077,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       showToast(
         emailStatus === 'envoye'
           ? `Commande #${order.orderCode} livrée sur le site et par e-mail !`
-          : `Commande #${order.orderCode} livrée sur le site (e-mail SMTP/Resend à configurer).`
+          : emailReason === 'gmail_token_expired'
+            ? `Commande #${order.orderCode} livrée sur le site (session Gmail expirée — reconnectez Gmail).`
+            : `Commande #${order.orderCode} livrée sur le site (connectez Gmail ou configurez SMTP/Resend pour l’e-mail).`
       );
       return { emailSent: emailStatus === 'envoye', emailReason };
     } catch (error) {
@@ -853,18 +1123,56 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const saveStoreSettings = async (settings: StoreSettings) => {
     try {
+      const bfFromMap = settings.countryPayments?.['Burkina Faso'];
+      const bfConfig: CountryPaymentConfig = {
+        orangeMoneyCode: (bfFromMap?.orangeMoneyCode ?? settings.orangeMoneyCode).trim().slice(0, 200),
+        orangeMoneyNumber: (bfFromMap?.orangeMoneyNumber ?? settings.orangeMoneyNumber).trim().slice(0, 60),
+        moovMoneyCode: (bfFromMap?.moovMoneyCode ?? settings.moovMoneyCode).trim().slice(0, 200),
+        moovMoneyNumber: (bfFromMap?.moovMoneyNumber ?? settings.moovMoneyNumber).trim().slice(0, 60),
+        waveInstructions: (bfFromMap?.waveInstructions ?? settings.waveInstructions).trim().slice(0, 300),
+        waveNumber: (bfFromMap?.waveNumber ?? settings.waveNumber).trim().slice(0, 60),
+      };
+
+      const sanitizedCountryPayments: Record<string, CountryPaymentConfig> = {
+        'Burkina Faso': bfConfig,
+      };
+      for (const country of SUPPORTED_COUNTRIES) {
+        if (country === 'Burkina Faso') continue;
+        const entry = settings.countryPayments?.[country];
+        if (!entry) continue;
+        const cfg: CountryPaymentConfig = {
+          orangeMoneyCode: (entry.orangeMoneyCode || '').trim().slice(0, 200),
+          orangeMoneyNumber: (entry.orangeMoneyNumber || '').trim().slice(0, 60),
+          moovMoneyCode: (entry.moovMoneyCode || '').trim().slice(0, 200),
+          moovMoneyNumber: (entry.moovMoneyNumber || '').trim().slice(0, 60),
+          waveInstructions: (entry.waveInstructions || '').trim().slice(0, 300),
+          waveNumber: (entry.waveNumber || '').trim().slice(0, 60),
+        };
+        if (
+          cfg.orangeMoneyCode ||
+          cfg.orangeMoneyNumber ||
+          cfg.moovMoneyCode ||
+          cfg.moovMoneyNumber ||
+          cfg.waveInstructions ||
+          cfg.waveNumber
+        ) {
+          sanitizedCountryPayments[country] = cfg;
+        }
+      }
+
       await setDoc(doc(db, 'settings', 'store'), {
-        orangeMoneyCode: settings.orangeMoneyCode.trim().slice(0, 200),
-        orangeMoneyNumber: settings.orangeMoneyNumber.trim().slice(0, 60),
-        moovMoneyCode: settings.moovMoneyCode.trim().slice(0, 200),
-        moovMoneyNumber: settings.moovMoneyNumber.trim().slice(0, 60),
-        waveInstructions: settings.waveInstructions.trim().slice(0, 300),
-        waveNumber: settings.waveNumber.trim().slice(0, 60),
+        orangeMoneyCode: bfConfig.orangeMoneyCode,
+        orangeMoneyNumber: bfConfig.orangeMoneyNumber,
+        moovMoneyCode: bfConfig.moovMoneyCode,
+        moovMoneyNumber: bfConfig.moovMoneyNumber,
+        waveInstructions: bfConfig.waveInstructions,
+        waveNumber: bfConfig.waveNumber,
         binancePayId: settings.binancePayId.trim().slice(0, 120),
         bybitUid: settings.bybitUid.trim().slice(0, 120),
         usdtBep20Address: settings.usdtBep20Address.trim().slice(0, 160),
         cryptoInstructions: settings.cryptoInstructions.trim().slice(0, 400),
         deliveryDelayNote: settings.deliveryDelayNote.trim().slice(0, 300),
+        countryPayments: sanitizedCountryPayments,
         updatedAt: serverTimestamp(),
       });
       showToast('Paramètres de paiement enregistrés !');
@@ -1114,13 +1422,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     showToast('Merci ! Votre avis a été publié.');
   };
 
-  void PRODUCTS;
-
   return (
     <StoreContext.Provider
       value={{
         route,
         navigate,
+        goBack,
+        canGoBack,
         currency,
         setCurrency,
         language,
@@ -1141,6 +1449,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         user,
         signInWithGoogle,
         signOut,
+        gmailSenderEmail,
+        connectGmailSender,
+        disconnectGmailSender,
         updateUserProfile,
         orders,
         submitOrder,
@@ -1165,6 +1476,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         marketplaceOffers,
         addMarketplaceOffer,
         joinMarketplaceOffer,
+        products,
+        saveProduct,
+        toggleProductStock,
+        deleteProduct,
+        resetCatalogToDefault,
         reviews,
         addProductReview,
         toastMessage,

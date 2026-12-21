@@ -308,13 +308,13 @@ export const SupportChatWidget: React.FC = () => {
   };
 
   return (
-    <div className="fixed bottom-5 right-5 z-40">
+    <div className="fixed bottom-4 right-3 sm:bottom-5 sm:right-5 z-40">
       {isChatOpen ? (
         <div
           role="dialog"
           aria-modal="false"
           aria-label="Chat d'assistance Digital World BF"
-          className="w-[calc(100vw-2.5rem)] max-w-[390px] h-[560px] max-h-[82vh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
+          className="w-[calc(100vw-1.5rem)] max-w-[390px] h-[540px] max-h-[82dvh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
         >
           {/* Header */}
           <div className="bg-[#14202C] text-white px-4 py-3 flex items-center justify-between border-b-4 border-[#009E49]">
@@ -507,7 +507,7 @@ export const SupportChatWidget: React.FC = () => {
                   onChange={(e) => setInput(e.target.value)}
                   placeholder={pendingImage ? 'Ajouter un commentaire (facultatif)...' : 'Écrivez un message ou envoyez une photo...'}
                   aria-label="Votre question d'assistance"
-                  className="flex-1 h-10 px-3.5 rounded-full bg-slate-100 border border-slate-200 text-xs text-[#14202C] placeholder:text-slate-400 focus:outline-none focus:border-[#009E49] focus:bg-white"
+                  className="flex-1 min-w-0 h-10 px-3.5 rounded-full bg-slate-100 border border-slate-200 text-xs text-[#14202C] placeholder:text-slate-400 focus:outline-none focus:border-[#009E49] focus:bg-white"
                 />
                 <button
                   type="submit"

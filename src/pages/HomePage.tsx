@@ -13,7 +13,7 @@ import {
   Star,
   Zap,
 } from 'lucide-react';
-import { GENERATED_ASSETS, PLATFORMS, PRODUCTS } from '../data/catalog';
+import { GENERATED_ASSETS } from '../data/catalog';
 import { useStore } from '../context/StoreContext';
 import { BrandLogoMark, DigitalWorldLogo, ProductArtwork } from '../components/BrandArtwork';
 import { ProductCard } from '../components/ProductCard';
@@ -42,15 +42,15 @@ const HERO_CARDS = [
     z: 'z-30',
   },
   {
-    id: '662c4c3c7c6f78fa8e417300',
-    title: 'NETFLIX 1 écran 1Mois',
+    id: 'netflix-1m-4k-global',
+    title: 'Netflix 1 Mois – 4K UHD (1 écran · Global)',
     brand: 'netflix' as const,
     rotate: 'rotate-6 translate-y-1',
     z: 'z-20',
   },
   {
-    id: '67f6839c1463eb30e53fa4bc',
-    title: 'Canva pro 1Mois',
+    id: 'canva-pro-team-edu-1y',
+    title: 'Canva Pro Team Edu Invite – 1 An (Garantie complète)',
     brand: 'canva' as const,
     rotate: 'rotate-12 translate-y-4',
     z: 'z-10',
@@ -89,7 +89,7 @@ const HOW_IT_WORKS_JOIN = [
 ];
 
 export const HomePage: React.FC = () => {
-  const { navigate, formatMoney, reviews } = useStore();
+  const { navigate, formatMoney, reviews, products } = useStore();
   const [heroSearch, setHeroSearch] = useState('');
 
   const platformScrollRef = useRef<HTMLDivElement>(null);
@@ -97,9 +97,27 @@ export const HomePage: React.FC = () => {
   const discoverScrollRef = useRef<HTMLDivElement>(null);
   const reviewScrollRef = useRef<HTMLDivElement>(null);
 
-  const recommendedProducts = PRODUCTS.filter((p) => p.isRecommended);
-  const dealProducts = PRODUCTS.filter((p) => p.isDeal).slice(0, 4);
-  const discoverProducts = PRODUCTS.filter((p) => p.isPopular).slice(0, 12);
+  const recommendedProducts = products.filter((p) => p.isRecommended);
+  const dealProducts = products.filter((p) => p.isDeal).slice(0, 4);
+  const discoverProducts = products.filter((p) => p.isPopular).slice(0, 12);
+
+  const dynamicPlatforms = React.useMemo(() => {
+    const map = new Map<string, { id: string; name: string; brand: (typeof products)[number]['brand']; offerCount: number }>();
+    for (const p of products) {
+      const existing = map.get(p.platformName);
+      if (existing) {
+        existing.offerCount += 1;
+      } else {
+        map.set(p.platformName, {
+          id: p.platformName.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+          name: p.platformName,
+          brand: p.brand,
+          offerCount: 1,
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [products]);
 
   const scrollRow = (ref: React.RefObject<HTMLDivElement | null>, dir: 1 | -1) => {
     ref.current?.scrollBy({ left: dir * 360, behavior: 'smooth' });
@@ -122,13 +140,13 @@ export const HomePage: React.FC = () => {
             <span className="block text-[#009E49] mt-1">&amp; services divers en ligne.</span>
           </h1>
           <p className="max-w-2xl mx-auto text-sm sm:text-base text-slate-600 leading-relaxed">
-            Service de vente de produits digitaux, abonnements (TV &amp; VOD, Netflix, Prime Video, Spotify, Canva Pro, CapCut, IA, VPN…) et services divers en ligne. Payez par Orange Money, Moov Money ou Wave Burkina, suivez la validation sur votre compte et recevez votre commande sur le site et par e-mail.
+            Service de vente de produits digitaux, abonnements (TV &amp; VOD, Netflix, Prime Video, Canva Pro, CapCut, IA, VPN…) et services divers en ligne. Payez par Orange Money, Moov Money ou Wave Burkina, suivez la validation sur votre compte et recevez votre commande sur le site et par e-mail.
           </p>
 
           {/* 5 Fanned Featured Cards */}
           <ul
             aria-label="Produits à la une"
-            className="pt-4 pb-2 flex items-center justify-center -space-x-2.5 sm:-space-x-4 max-w-3xl mx-auto px-2"
+            className="pt-4 pb-2 flex items-center justify-center -space-x-2 min-[420px]:-space-x-2.5 sm:-space-x-4 max-w-3xl mx-auto px-1 sm:px-2"
           >
             {HERO_CARDS.map((card) => (
               <li key={card.id} className={`transition-transform duration-200 hover:-translate-y-3 hover:z-40 ${card.z}`}>
@@ -136,7 +154,7 @@ export const HomePage: React.FC = () => {
                   type="button"
                   onClick={() => navigate(`/subscription/${card.id}`)}
                   aria-label={`${card.title} — voir le produit`}
-                  className={`w-[74px] sm:w-44 aspect-[16/10] rounded-xl sm:rounded-2xl shadow-xl overflow-hidden border-2 border-white transform ${card.rotate} cursor-pointer bg-white`}
+                  className={`w-[62px] min-[400px]:w-[76px] sm:w-[116px] md:w-[136px] lg:w-44 aspect-[16/10] rounded-xl sm:rounded-2xl shadow-xl overflow-hidden border-2 border-white transform ${card.rotate} cursor-pointer bg-white`}
                 >
                   <ProductArtwork brand={card.brand} title={card.title} imageUrl={card.imageUrl} compactMobile />
                 </button>
@@ -150,14 +168,14 @@ export const HomePage: React.FC = () => {
             role="search"
             className="max-w-xl mx-auto bg-white rounded-full shadow-[0_10px_35px_rgba(20,32,44,0.09)] border border-slate-100 p-1.5 flex items-center"
           >
-            <Search className="w-5 h-5 text-slate-400 ml-4 mr-2 shrink-0" />
+            <Search className="w-5 h-5 text-slate-400 ml-3 sm:ml-4 mr-2 shrink-0" />
             <input
               type="search"
               value={heroSearch}
               onChange={(e) => setHeroSearch(e.target.value)}
               placeholder="Rechercher un produit..."
               aria-label="Rechercher un produit"
-              className="flex-1 bg-transparent text-sm text-[#14202C] placeholder:text-slate-400 focus:outline-none py-2.5 pr-3"
+              className="flex-1 min-w-0 bg-transparent text-sm text-[#14202C] placeholder:text-slate-400 focus:outline-none py-2.5 pr-2 sm:pr-3"
             />
             <button
               type="submit"
@@ -210,8 +228,8 @@ export const HomePage: React.FC = () => {
                 referrerPolicy="no-referrer"
                 className="absolute inset-0 w-full h-full object-cover object-right opacity-85 group-hover:scale-105 transition-transform duration-300"
               />
-              <div className="absolute inset-0 bg-gradient-to-r from-[#0A1E32] via-[#0A1E32]/85 to-transparent" />
-              <div className="relative z-10 p-7 sm:p-8 max-w-[70%] space-y-2.5 text-white">
+              <div className="absolute inset-0 bg-gradient-to-r from-[#0A1E32]/95 via-[#0A1E32]/85 to-[#0A1E32]/40 sm:to-transparent" />
+              <div className="relative z-10 p-5 sm:p-8 max-w-full sm:max-w-[78%] lg:max-w-[72%] space-y-2.5 text-white">
                 <span className="text-[11px] font-bold tracking-widest uppercase text-[#F5B700]">
                   TV &amp; VOD (IPTV)
                 </span>
@@ -243,7 +261,7 @@ export const HomePage: React.FC = () => {
               aria-label="Découvrir les abonnements logiciels, IA et services en ligne"
               className="group relative rounded-3xl overflow-hidden bg-gradient-to-br from-[#007D3A] via-[#009E49] to-[#0A5C36] min-h-[240px] flex items-center shadow-lg"
             >
-              <div className="relative z-10 p-7 sm:p-8 max-w-[78%] space-y-3 text-white">
+              <div className="relative z-10 p-5 sm:p-8 max-w-full sm:max-w-[82%] space-y-3 text-white">
                 <span className="text-[11px] font-bold tracking-widest uppercase text-[#F5B700]">
                   SERVICES DIGITAUX EN LIGNE
                 </span>
@@ -251,7 +269,7 @@ export const HomePage: React.FC = () => {
                   Streaming, création, IA &amp; sécurité réunis.
                 </div>
                 <p className="text-xs sm:text-sm text-emerald-50/95 leading-snug">
-                  Canva Pro, CapCut Pro, Google Gemini AI, Surfshark VPN, Netflix, Spotify, Prime Video et plus encore.
+                  Canva Pro, CapCut Pro, Google Gemini AI, Surfshark VPN, Netflix, Prime Video et plus encore.
                 </p>
                 <span className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-white text-[#14202C] text-xs font-extrabold group-hover:bg-amber-50 transition-colors">
                   Explorer les services
@@ -302,7 +320,7 @@ export const HomePage: React.FC = () => {
 
           <div className="relative">
             <div ref={platformScrollRef} className="flex gap-4 overflow-x-auto no-scrollbar pb-2 scroll-smooth">
-              {PLATFORMS.map((plat) => (
+              {dynamicPlatforms.map((plat) => (
                 <button
                   key={plat.id}
                   type="button"
@@ -360,7 +378,7 @@ export const HomePage: React.FC = () => {
 
           <div ref={recommendedScrollRef} className="flex gap-4 overflow-x-auto no-scrollbar pb-2 scroll-smooth">
             {recommendedProducts.map((product) => (
-              <div key={product.id} className="shrink-0 w-[210px] sm:w-[225px]">
+              <div key={product.id} className="shrink-0 w-[168px] min-[400px]:w-[190px] sm:w-[225px]">
                 <ProductCard product={product} variant="carousel" />
               </div>
             ))}
@@ -379,7 +397,7 @@ export const HomePage: React.FC = () => {
             <p className="text-sm text-slate-500 mt-1">Profitez de nos offres sur une sélection de produits.</p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-1 min-[520px]:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
             {dealProducts.map((deal) => {
               const savings = (deal.oldPriceFcfa ?? deal.priceFcfa) - deal.priceFcfa;
               return (
@@ -452,9 +470,9 @@ export const HomePage: React.FC = () => {
       {/* 8. DÉCOUVREZ NOS PRODUITS */}
       <section className="py-12 px-4 sm:px-6 lg:px-8 bg-[#F8FBFF]">
         <div className="max-w-[1220px] mx-auto space-y-6">
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-display font-extrabold text-xl sm:text-2xl text-[#14202C] flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-full bg-sky-100 text-[#00A8E8] flex items-center justify-center text-sm">
+              <span className="w-8 h-8 rounded-full bg-sky-100 text-[#00A8E8] flex items-center justify-center text-sm shrink-0">
                 🧭
               </span>
               <span>Découvrez nos produits</span>
@@ -464,7 +482,7 @@ export const HomePage: React.FC = () => {
                 type="button"
                 onClick={() => scrollRow(discoverScrollRef, -1)}
                 aria-label="Précédent"
-                className="w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center text-[#14202C] cursor-pointer"
+                className="hidden sm:flex w-9 h-9 rounded-full bg-white border border-slate-200 items-center justify-center text-[#14202C] cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -472,7 +490,7 @@ export const HomePage: React.FC = () => {
                 type="button"
                 onClick={() => scrollRow(discoverScrollRef, 1)}
                 aria-label="Suivant"
-                className="w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center text-[#14202C] cursor-pointer"
+                className="hidden sm:flex w-9 h-9 rounded-full bg-white border border-slate-200 items-center justify-center text-[#14202C] cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -487,9 +505,9 @@ export const HomePage: React.FC = () => {
             </div>
           </div>
 
-          <div ref={discoverScrollRef} className="flex gap-4 overflow-x-auto no-scrollbar pb-2 scroll-smooth">
+          <div ref={discoverScrollRef} className="flex gap-3 sm:gap-4 overflow-x-auto no-scrollbar pb-2 scroll-smooth">
             {discoverProducts.map((product) => (
-              <div key={product.id} className="shrink-0 w-[205px] sm:w-[220px]">
+              <div key={product.id} className="shrink-0 w-[168px] min-[400px]:w-[190px] sm:w-[220px]">
                 <ProductCard product={product} variant="carousel" />
               </div>
             ))}
@@ -524,7 +542,7 @@ export const HomePage: React.FC = () => {
             {reviews.map((rev) => (
               <article
                 key={rev.id}
-                className="shrink-0 w-[320px] sm:w-[360px] bg-white rounded-2xl border border-slate-100 shadow-xs p-5 flex flex-col justify-between gap-4"
+                className="shrink-0 w-[min(86vw,320px)] sm:w-[360px] bg-white rounded-2xl border border-slate-100 shadow-xs p-5 flex flex-col justify-between gap-4"
               >
                 <div className="space-y-3">
                   <div className="flex items-center gap-3">
@@ -611,7 +629,7 @@ export const HomePage: React.FC = () => {
         <div className="max-w-[1100px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           {/* Hub-and-spoke ecosystem SVG diagram */}
           <div className="lg:col-span-5 flex justify-center">
-            <div className="relative w-80 h-80 flex items-center justify-center">
+            <div className="relative w-[min(100%,280px)] sm:w-80 aspect-square flex items-center justify-center">
               <svg viewBox="0 0 320 320" className="w-full h-full" aria-hidden="true">
                 {[
                   [160, 160, 75, 70],
@@ -629,9 +647,9 @@ export const HomePage: React.FC = () => {
                 <text x="75" y="74" textAnchor="middle" fill="#FFF" fontSize="11" fontWeight="800">
                   Netflix
                 </text>
-                <circle cx="250" cy="95" r="32" fill="#1DB954" />
+                <circle cx="250" cy="95" r="32" fill="#4285F4" />
                 <text x="250" y="99" textAnchor="middle" fill="#FFF" fontSize="11" fontWeight="800">
-                  Spotify
+                  Gemini
                 </text>
                 <circle cx="65" cy="200" r="30" fill="#00C4CC" />
                 <text x="65" y="204" textAnchor="middle" fill="#FFF" fontSize="10" fontWeight="800">
@@ -671,7 +689,7 @@ export const HomePage: React.FC = () => {
             </h2>
             <p className="text-sm sm:text-base text-[#14202C] leading-relaxed">
               Digital World BF est un service de vente de produits digitaux, d’abonnements (TV &amp; VOD, Netflix, Prime
-              Video, Spotify, ChatGPT, Canva Pro, CapCut Pro, Google Gemini AI, VPN…) et de services divers en ligne au
+              Video, ChatGPT, Canva Pro, CapCut Pro, Google Gemini AI, VPN…) et de services divers en ligne au
               Burkina Faso, Côte d’Ivoire, Sénégal, Bénin, Mali, Guinée Conakry et Togo. Paiement sécurisé par Orange Money,
               Moov Money, Wave Burkina, Binance Pay, Bybit Pay et USDT (BEP20).
             </p>

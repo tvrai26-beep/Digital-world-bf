@@ -140,6 +140,10 @@
         "usdtBep20Address": { "type": "string", "maxLength": 160 },
         "cryptoInstructions": { "type": "string", "maxLength": 400 },
         "deliveryDelayNote": { "type": "string", "maxLength": 300 },
+        "countryPayments": {
+          "type": "object",
+          "description": "Configuration Mobile Money & USSD par pays (clé = pays supporté, valeurs = orangeMoneyCode, orangeMoneyNumber, moovMoneyCode, moovMoneyNumber, waveInstructions, waveNumber)."
+        },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [

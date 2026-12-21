@@ -10,7 +10,6 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { PRODUCTS } from '../data/catalog';
 import { useStore } from '../context/StoreContext';
 import { BrandLogoMark, DigitalWorldLogo } from './BrandArtwork';
 
@@ -26,6 +25,7 @@ export const Navbar: React.FC = () => {
     unreadCount,
     markNotificationRead,
     markAllNotificationsRead,
+    products,
   } = useStore();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -38,10 +38,10 @@ export const Navbar: React.FC = () => {
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
-    return PRODUCTS.filter((p) =>
+    return products.filter((p) =>
       `${p.title} ${p.platformName} ${p.categoryLabel}`.toLowerCase().includes(q)
     ).slice(0, 6);
-  }, [searchQuery]);
+  }, [searchQuery, products]);
 
   const currentPath = route.split('?')[0];
 
@@ -63,14 +63,14 @@ export const Navbar: React.FC = () => {
       <div className="h-1 w-full bg-gradient-to-r from-[#E31B23] via-[#F5B700] to-[#009E49]" />
 
       {/* Main Top Bar */}
-      <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between gap-4 lg:gap-6">
+      <div className="max-w-[1380px] mx-auto px-3 sm:px-6 lg:px-8 h-[64px] sm:h-[72px] flex items-center justify-between gap-1.5 sm:gap-4 lg:gap-6">
         {/* Zone 1: Brand + Mobile Menu Button */}
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0 min-w-0">
           <button
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             aria-label={mobileMenuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
-            className="lg:hidden p-2 rounded-lg text-[#14202C] hover:bg-slate-100 transition-colors cursor-pointer"
+            className="lg:hidden p-1.5 sm:p-2 rounded-lg text-[#14202C] hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -83,7 +83,7 @@ export const Navbar: React.FC = () => {
             aria-label="Digital World BF - Accueil"
             className="shrink-0 focus-visible:outline-2 focus-visible:outline-[#009E49] rounded-lg"
           >
-            <DigitalWorldLogo className="h-11 sm:h-12" />
+            <DigitalWorldLogo className="h-9 min-[390px]:h-10 sm:h-12" />
           </a>
         </div>
 
@@ -154,7 +154,7 @@ export const Navbar: React.FC = () => {
               />
             </form>
             {searchFocused && searchResults.length > 0 && (
-              <div className="absolute left-0 right-0 top-11 w-80 bg-white rounded-xl shadow-xl border border-slate-200 py-2 z-50">
+              <div className="absolute right-0 left-auto top-11 w-72 xl:w-80 max-w-[calc(100vw-2rem)] bg-white rounded-xl shadow-xl border border-slate-200 py-2 z-50">
                 {searchResults.map((p) => (
                   <button
                     key={p.id}
@@ -182,14 +182,14 @@ export const Navbar: React.FC = () => {
         </nav>
 
         {/* Zone 3: Notifications, Cart, Parrainer, Connexion */}
-        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
           {user && (
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setNotifOpen((v) => !v)}
                 aria-label={`Notifications (${unreadCount} non lue${unreadCount > 1 ? 's' : ''})`}
-                className="relative p-2 rounded-lg text-[#14202C] hover:bg-slate-100 transition-colors cursor-pointer"
+                className="relative p-1.5 sm:p-2 rounded-lg text-[#14202C] hover:bg-slate-100 transition-colors cursor-pointer"
               >
                 <Bell className="w-5 h-5" />
                 {unreadCount > 0 && (
@@ -202,7 +202,7 @@ export const Navbar: React.FC = () => {
               {notifOpen && (
                 <>
                   <div className="fixed inset-0 z-30" onClick={() => setNotifOpen(false)} />
-                  <div className="absolute right-0 top-12 z-40 w-80 bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+                  <div className="fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-[70px] sm:top-12 z-40 sm:w-80 bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
                     <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
                       <span className="font-display font-bold text-xs text-[#14202C]">
                         Notifications ({unreadCount})
@@ -269,7 +269,7 @@ export const Navbar: React.FC = () => {
             type="button"
             onClick={() => setCartOpen(true)}
             aria-label={`Voir le panier (${totalItems} article${totalItems > 1 ? 's' : ''})`}
-            className="relative p-2 rounded-lg text-[#009E49] hover:bg-emerald-50 transition-colors cursor-pointer"
+            className="relative p-1.5 sm:p-2 rounded-lg text-[#009E49] hover:bg-emerald-50 transition-colors cursor-pointer"
           >
             <ShoppingCart className="w-5 h-5" />
             <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#009E49] text-white text-[11px] font-bold flex items-center justify-center tabular-nums">
@@ -297,10 +297,10 @@ export const Navbar: React.FC = () => {
               navigate(user ? '/account' : '/signin');
             }}
             aria-label={user ? 'Mon compte' : 'Se connecter'}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#E31B23] hover:bg-[#B91C1C] text-white text-xs font-bold transition-colors whitespace-nowrap shrink-0 shadow-xs"
+            className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-lg bg-[#E31B23] hover:bg-[#B91C1C] text-white text-xs font-bold transition-colors whitespace-nowrap shrink-0 shadow-xs"
           >
-            <User className="w-4 h-4" />
-            <span>{user ? user.name.split(' ')[0] : 'Connexion'}</span>
+            <User className="w-4 h-4 shrink-0" />
+            <span className="max-w-[74px] sm:max-w-none truncate">{user ? user.name.split(' ')[0] : 'Connexion'}</span>
           </a>
         </div>
       </div>
@@ -318,7 +318,7 @@ export const Navbar: React.FC = () => {
               className="w-full h-10 pl-9 pr-4 rounded-xl bg-slate-100 text-sm text-[#14202C] focus:outline-none focus:ring-2 focus:ring-[#009E49]"
             />
           </form>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {[
               { label: 'Accueil', path: '/' },
               { label: 'Abonnements', path: '/produits' },

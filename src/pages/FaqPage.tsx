@@ -84,7 +84,7 @@ export const FaqPage: React.FC = () => {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Saisissez votre question"
               aria-label="Saisissez votre question"
-              className="flex-1 text-sm text-[#14202C] placeholder:text-slate-400 focus:outline-none py-1.5"
+              className="flex-1 min-w-0 text-sm text-[#14202C] placeholder:text-slate-400 focus:outline-none py-1.5"
             />
             <Search className="w-5 h-5 text-slate-500 shrink-0" />
           </div>
@@ -151,7 +151,7 @@ export const FaqPage: React.FC = () => {
                   type="button"
                   aria-expanded={isOpen}
                   onClick={() => setOpenId(isOpen ? '' : item.id)}
-                  className="w-full px-6 py-4 flex items-center justify-between gap-4 text-left cursor-pointer hover:bg-slate-50/70 transition-colors"
+                  className="w-full px-4 sm:px-6 py-4 flex items-center justify-between gap-3 sm:gap-4 text-left cursor-pointer hover:bg-slate-50/70 transition-colors"
                 >
                   <div>
                     <span className="text-[11px] font-bold text-[#009E49] block">
@@ -168,7 +168,7 @@ export const FaqPage: React.FC = () => {
                   />
                 </button>
                 {isOpen && (
-                  <div className="px-6 pb-5 pt-1 text-sm text-slate-600 leading-relaxed border-t border-slate-50">
+                  <div className="px-4 sm:px-6 pb-5 pt-1 text-sm text-slate-600 leading-relaxed border-t border-slate-50">
                     {item.answer}
                   </div>
                 )}

@@ -4,6 +4,8 @@ import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { CartDrawer } from './components/CartDrawer';
 import { SupportChatWidget } from './components/SupportChatWidget';
+import { ReferralPromoModal } from './components/ReferralPromoModal';
+import { BackBar } from './components/BackBar';
 import { HomePage } from './pages/HomePage';
 import { CatalogPage } from './pages/CatalogPage';
 import { ProductDetailPage } from './pages/ProductDetailPage';
@@ -71,10 +73,12 @@ function AppRouter() {
   return (
     <div className="min-h-screen flex flex-col bg-white text-[#14202C]">
       {!isAuthPage && <Navbar />}
+      {!isAuthPage && <BackBar />}
       <div className="flex-1">{content}</div>
       {!isAuthPage && <Footer />}
       <CartDrawer />
       {!isAuthPage && <SupportChatWidget />}
+      <ReferralPromoModal />
 
       {toastMessage && (
         <div

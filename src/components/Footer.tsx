@@ -7,7 +7,7 @@ import {
   type CurrencyCode,
   type LanguageCode,
 } from '../types/senpremium';
-import { DigitalWorldLogo } from './BrandArtwork';
+import { DigitalWorldLogo, PAYMENT_LOGO_IMAGES } from './BrandArtwork';
 
 export const Footer: React.FC = () => {
   const {
@@ -235,19 +235,44 @@ export const Footer: React.FC = () => {
               <span className="px-2.5 py-1 rounded-md bg-orange-500/20 text-orange-300 font-bold">
                 Orange Money BF
               </span>
-              <span className="px-2.5 py-1 rounded-md bg-sky-500/20 text-sky-300 font-bold">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-sky-500/20 text-sky-300 font-bold">
+                <img
+                  src={PAYMENT_LOGO_IMAGES.moov_money_bf}
+                  alt="Moov Money BF"
+                  className="w-4 h-4 rounded-sm object-contain bg-white shrink-0"
+                />
                 Moov Money BF
               </span>
-              <span className="px-2.5 py-1 rounded-md bg-cyan-500/20 text-cyan-200 font-bold">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-cyan-500/20 text-cyan-200 font-bold">
+                <img
+                  src={PAYMENT_LOGO_IMAGES.wave_bf}
+                  alt="Wave Burkina"
+                  className="w-4 h-4 rounded-sm object-cover bg-[#1DC3FF] shrink-0"
+                />
                 Wave Burkina
               </span>
-              <span className="px-2.5 py-1 rounded-md bg-amber-400/20 text-amber-300 font-bold">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-400/20 text-amber-300 font-bold">
+                <img
+                  src={PAYMENT_LOGO_IMAGES.binance_pay}
+                  alt="Binance Pay"
+                  className="w-4 h-4 rounded-sm object-contain bg-[#181A20] shrink-0"
+                />
                 Binance Pay
               </span>
-              <span className="px-2.5 py-1 rounded-md bg-white/15 text-amber-200 font-bold">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/15 text-amber-200 font-bold">
+                <img
+                  src={PAYMENT_LOGO_IMAGES.bybit_pay}
+                  alt="Bybit Pay"
+                  className="w-4 h-4 rounded-sm object-contain bg-[#17181E] shrink-0"
+                />
                 Bybit Pay
               </span>
-              <span className="px-2.5 py-1 rounded-md bg-emerald-500/20 text-emerald-300 font-bold">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/20 text-emerald-300 font-bold">
+                <img
+                  src={PAYMENT_LOGO_IMAGES.usdt_bep20}
+                  alt="USDT BEP20"
+                  className="w-4 h-4 rounded-full object-contain bg-white shrink-0"
+                />
                 USDT BEP20
               </span>
             </div>
@@ -277,12 +302,12 @@ export const Footer: React.FC = () => {
       {/* Language & Currency Preferences Modal */}
       {prefsOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
           aria-labelledby="prefs-modal-title"
         >
-          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-5">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-5 sm:p-6 shadow-2xl space-y-5 my-auto max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h3 id="prefs-modal-title" className="text-lg font-display font-bold text-[#14202C]">
                 Préférences régionales

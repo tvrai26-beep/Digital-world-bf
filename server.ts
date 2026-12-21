@@ -22,6 +22,38 @@ function escapeHtml(raw: string): string {
     .replace(/'/g, '&#39;');
 }
 
+function stripHeaderNewlines(raw: string): string {
+  return String(raw ?? '').replace(/[\r\n]+/g, ' ').trim();
+}
+
+function encodeMimeSubject(subject: string): string {
+  const clean = stripHeaderNewlines(subject);
+  return `=?UTF-8?B?${Buffer.from(clean, 'utf8').toString('base64')}?=`;
+}
+
+function toBase64Url(input: string): string {
+  return Buffer.from(input, 'utf8')
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+}
+
+function buildHtmlEmailRaw(to: string, subject: string, html: string): string {
+  const safeTo = stripHeaderNewlines(to);
+  const encodedBody = Buffer.from(html, 'utf8').toString('base64');
+  const mime = [
+    `To: ${safeTo}`,
+    `Subject: ${encodeMimeSubject(subject)}`,
+    'MIME-Version: 1.0',
+    'Content-Type: text/html; charset=UTF-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    encodedBody,
+  ].join('\r\n');
+  return toBase64Url(mime);
+}
+
 app.post('/api/send-order-email', async (req, res) => {
   const {
     to,
@@ -86,6 +118,51 @@ app.post('/api/send-order-email', async (req, res) => {
       </div>
     </div>
   `;
+
+  // Option 0: Gmail API using client-supplied OAuth Bearer token
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const accessToken = authHeader.slice('Bearer '.length).trim();
+    if (accessToken) {
+      try {
+        const raw = buildHtmlEmailRaw(to, subject, html);
+        const gRes = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ raw }),
+        });
+        if (gRes.status === 401) {
+          res.status(401).json({
+            sent: false,
+            reason: 'gmail_token_expired',
+            message: 'La session Gmail a expiré. Reconnectez votre compte Gmail.',
+          });
+          return;
+        }
+        if (!gRes.ok) {
+          const errText = await gRes.text();
+          res.status(502).json({
+            sent: false,
+            reason: 'gmail_error',
+            detail: errText.slice(0, 200),
+          });
+          return;
+        }
+        res.json({ sent: true, provider: 'gmail' });
+        return;
+      } catch (err) {
+        res.status(500).json({
+          sent: false,
+          reason: 'gmail_exception',
+          detail: String(err).slice(0, 200),
+        });
+        return;
+      }
+    }
+  }
 
   // Option 1: Resend API if configured
   const resendKey = process.env.RESEND_API_KEY;
@@ -152,6 +229,7 @@ app.post('/api/send-order-email', async (req, res) => {
 app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
+    gmailOAuthSupported: true,
     emailConfigured: Boolean(
       process.env.RESEND_API_KEY || (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS)
     ),

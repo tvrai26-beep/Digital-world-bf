@@ -1,25 +1,16 @@
 import React from 'react';
-import { ArrowLeft } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 
 export const InfoPage: React.FC<{ page: 'refund' | 'cgu' | 'blog' }> = ({ page }) => {
   const { navigate } = useStore();
 
   return (
-    <main className="bg-[#F8FBFF] min-h-screen py-12 px-4 sm:px-6 lg:px-8">
+    <main className="bg-[#F8FBFF] min-h-screen py-10 px-4 sm:px-6 lg:px-8">
       <div className="max-w-[860px] mx-auto space-y-6">
-        <button
-          type="button"
-          onClick={() => navigate('/')}
-          className="inline-flex items-center gap-2 text-xs font-bold text-[#009E49] hover:underline cursor-pointer"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Retour à l’accueil
-        </button>
 
         {page === 'refund' && (
-          <article className="bg-white rounded-3xl border border-slate-100 shadow-xs p-8 space-y-4">
-            <h1 className="font-display font-black text-3xl text-[#14202C]">Politique de remboursement</h1>
+          <article className="bg-white rounded-3xl border border-slate-100 shadow-xs p-5 sm:p-8 space-y-4">
+            <h1 className="font-display font-black text-2xl sm:text-3xl text-[#14202C]">Politique de remboursement</h1>
             <p className="text-sm text-slate-600 leading-relaxed">
               Chez Digital World BF, chaque commande est vérifiée avant livraison et garantie pendant toute la durée souscrite.
             </p>
@@ -38,8 +29,8 @@ export const InfoPage: React.FC<{ page: 'refund' | 'cgu' | 'blog' }> = ({ page }
         )}
 
         {page === 'cgu' && (
-          <article className="bg-white rounded-3xl border border-slate-100 shadow-xs p-8 space-y-4">
-            <h1 className="font-display font-black text-3xl text-[#14202C]">Conditions d’utilisation</h1>
+          <article className="bg-white rounded-3xl border border-slate-100 shadow-xs p-5 sm:p-8 space-y-4">
+            <h1 className="font-display font-black text-2xl sm:text-3xl text-[#14202C]">Conditions d’utilisation</h1>
             <p className="text-sm text-slate-600 leading-relaxed">
               Digital World BF est un service burkinabè et ouest-africain de vente de produits digitaux,
               abonnements et services divers en ligne (Burkina Faso, Côte d’Ivoire, Sénégal, Bénin, Mali, Guinée Conakry et Togo).
@@ -60,7 +51,7 @@ export const InfoPage: React.FC<{ page: 'refund' | 'cgu' | 'blog' }> = ({ page }
 
         {page === 'blog' && (
           <div className="space-y-6">
-            <h1 className="font-display font-black text-3xl text-[#14202C]">Blog &amp; Guides Digital World BF</h1>
+            <h1 className="font-display font-black text-2xl sm:text-3xl text-[#14202C]">Blog &amp; Guides Digital World BF</h1>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {[
                 {
@@ -75,7 +66,7 @@ export const InfoPage: React.FC<{ page: 'refund' | 'cgu' | 'blog' }> = ({ page }
                   date: 'Novembre 2026',
                   excerpt:
                     'Débloquez les modèles premium, le détourage IA et le kit de marque sans carte bancaire internationale grâce au paiement Mobile Money.',
-                  ctaId: '67f6839c1463eb30e53fa4bc',
+                  ctaId: 'canva-pro-team-edu-1y',
                 },
                 {
                   title: 'CapCut Pro : exporter vos vidéos en 4K sans filigrane depuis l’Afrique de l’Ouest',

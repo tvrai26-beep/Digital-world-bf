@@ -36,7 +36,7 @@ const STATUS_STEPS: Array<{ key: OrderStatus; label: string }> = [
 ];
 
 export const AuthPage: React.FC<{ mode: 'signin' | 'signup' | 'reset' }> = ({ mode }) => {
-  const { navigate, signInWithGoogle, user } = useStore();
+  const { navigate, goBack, signInWithGoogle, user } = useStore();
   const [busy, setBusy] = useState(false);
 
   if (user) {
@@ -58,7 +58,7 @@ export const AuthPage: React.FC<{ mode: 'signin' | 'signup' | 'reset' }> = ({ mo
   return (
     <main className="min-h-screen grid grid-cols-1 lg:grid-cols-2 bg-white">
       {/* Left Form Column */}
-      <div className="flex flex-col items-center justify-center p-8 sm:p-12 lg:p-16">
+      <div className="flex flex-col items-center justify-center p-6 sm:p-12 lg:p-16">
         <div className="w-full max-w-md space-y-6">
           <div className="text-center space-y-3">
             <a
@@ -69,7 +69,7 @@ export const AuthPage: React.FC<{ mode: 'signin' | 'signup' | 'reset' }> = ({ mo
               }}
               className="inline-block"
             >
-              <DigitalWorldLogo className="h-20" />
+              <DigitalWorldLogo className="h-16 sm:h-20" />
             </a>
             <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[#14202C]">
               {mode === 'signup' ? 'Créer votre compte' : 'Connexion sécurisée'}
@@ -114,10 +114,10 @@ export const AuthPage: React.FC<{ mode: 'signin' | 'signup' | 'reset' }> = ({ mo
           <div className="text-center">
             <button
               type="button"
-              onClick={() => navigate('/')}
+              onClick={() => goBack('/')}
               className="text-xs font-bold text-[#009E49] hover:underline cursor-pointer"
             >
-              ← Retour à la boutique Digital World BF
+              ← Retour
             </button>
           </div>
         </div>
@@ -148,7 +148,7 @@ export const AuthPage: React.FC<{ mode: 'signin' | 'signup' | 'reset' }> = ({ mo
             Burkina Faso, Côte d’Ivoire, Sénégal, Bénin, Mali, Guinée Conakry &amp; Togo.
           </p>
           <p className="text-xs text-white/80">
-            TV &amp; VOD (IPTV), Netflix, Spotify, Prime Video, Canva Pro, CapCut Pro, IA, VPN et plus encore.
+            TV &amp; VOD (IPTV), Netflix, Prime Video, Canva Pro, CapCut Pro, IA, VPN et plus encore.
           </p>
         </div>
       </div>
@@ -277,7 +277,7 @@ export const AccountPage: React.FC = () => {
         {/* Profile Form */}
         <form
           onSubmit={handleSaveProfile}
-          className="bg-white rounded-2xl border border-slate-200/70 shadow-xs p-5 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
+          className="bg-white rounded-2xl border border-slate-200/70 shadow-xs p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end"
         >
           <div>
             <label className="block text-[11px] font-bold text-slate-500 mb-1">Nom complet</label>
@@ -416,7 +416,7 @@ export const AccountPage: React.FC = () => {
 
                     {/* Visual Progress Steps */}
                     {order.status !== 'rejete' && (
-                      <div className="grid grid-cols-4 gap-2">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         {STATUS_STEPS.map((st, idx) => {
                           const done = stepIdx >= idx;
                           return (
@@ -453,12 +453,12 @@ export const AccountPage: React.FC = () => {
                           key={i}
                           className="flex items-center justify-between gap-2 text-xs bg-slate-50 rounded-xl p-3"
                         >
-                          <span className="font-bold text-[#14202C]">
+                          <span className="font-bold text-[#14202C] min-w-0 break-words">
                             {item.quantity}× {item.title}
                             {item.variantLabel ? ` (${item.variantLabel})` : ''}
                             {item.playerId ? ` · ID: ${item.playerId}` : ''}
                           </span>
-                          <span className="tabular-nums text-slate-600">
+                          <span className="tabular-nums text-slate-600 shrink-0">
                             {formatMoney(item.unitPriceFcfa * item.quantity)}
                           </span>
                         </div>

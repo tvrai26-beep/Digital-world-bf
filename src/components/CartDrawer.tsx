@@ -15,7 +15,9 @@ import {
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import {
+  COUNTRY_AVAILABLE_MOBILE_METHODS,
   COUNTRY_FLAGS,
+  DEFAULT_COUNTRY_PAYMENTS,
   PAYMENT_METHOD_LABELS,
   SUPPORTED_COUNTRIES,
   type OrderRecord,
@@ -23,7 +25,7 @@ import {
   type SupportedCountry,
 } from '../types/senpremium';
 import { calculateCartTotals, formatPrice, isCryptoPaymentMethod, validateCheckoutInput } from '../utils/storeLogic';
-import { BrandLogoMark } from './BrandArtwork';
+import { BrandLogoMark, PAYMENT_LOGO_IMAGES } from './BrandArtwork';
 
 export const CartDrawer: React.FC = () => {
   const {
@@ -65,6 +67,14 @@ export const CartDrawer: React.FC = () => {
     }
   }, [user]);
 
+  useEffect(() => {
+    if (isCryptoPaymentMethod(paymentMethod)) return;
+    const allowed = COUNTRY_AVAILABLE_MOBILE_METHODS[country];
+    if (!allowed.includes(paymentMethod)) {
+      setPaymentMethod(allowed[0]);
+    }
+  }, [country, paymentMethod]);
+
   const totals = useMemo(() => calculateCartTotals(cart, appliedPromo), [cart, appliedPromo]);
 
   if (!isCartOpen) return null;
@@ -72,31 +82,83 @@ export const CartDrawer: React.FC = () => {
   const isCrypto = isCryptoPaymentMethod(paymentMethod);
   const usdtEstimate = `${(totals.totalFcfa / 600).toFixed(2)} USDT`;
 
+  const countryConfig =
+    storeSettings.countryPayments?.[country] ?? DEFAULT_COUNTRY_PAYMENTS[country];
+  const allowedMobileMethods = COUNTRY_AVAILABLE_MOBILE_METHODS[country];
+  const isBurkina = country === 'Burkina Faso';
+  const countryTag = `${COUNTRY_FLAGS[country]} ${country}`;
+
+  const splitUssdInstruction = (raw: string) => {
+    const trimmed = raw.trim();
+    const match = trimmed.match(/([*#][0-9*]+#)/);
+    if (!match) return { code: trimmed, note: '', copyValue: trimmed };
+    const dialCode = match[1];
+    const remainder = trimmed
+      .replace(dialCode, '')
+      .replace(/^\s*[—–\-:.,]+\s*/, '')
+      .trim();
+    return { code: dialCode, note: remainder, copyValue: dialCode };
+  };
+
   const activePaymentInstructions = (() => {
     if (paymentMethod === 'orange_money_bf') {
+      const hasCustom = Boolean(
+        countryConfig?.orangeMoneyNumber?.trim() || countryConfig?.orangeMoneyCode?.trim()
+      );
+      const number =
+        (countryConfig?.orangeMoneyNumber?.trim() || '') || storeSettings.orangeMoneyNumber;
+      const rawCode =
+        (countryConfig?.orangeMoneyCode?.trim() || '') || storeSettings.orangeMoneyCode;
+      const parsed = splitUssdInstruction(rawCode);
       return {
-        label: 'Orange Money Burkina',
+        label: `Orange Money · ${countryTag}`,
         accent: 'border-orange-300 bg-orange-50/70',
         badge: 'bg-orange-500 text-white',
-        beneficiaryLabel: 'Numéro bénéficiaire',
-        number: storeSettings.orangeMoneyNumber,
-        code: storeSettings.orangeMoneyCode,
-        copyValue: storeSettings.orangeMoneyCode,
-        copyToast: 'Code copié !',
-        extraNote: '',
+        beneficiaryLabel:
+          isBurkina || hasCustom
+            ? 'Numéro bénéficiaire'
+            : `Numéro Burkina Faso (transfert depuis ${country})`,
+        number,
+        code: parsed.code,
+        copyValue: parsed.copyValue || number,
+        copyToast: parsed.copyValue.includes('#')
+          ? `Code ${parsed.copyValue} copié !`
+          : 'Instructions Orange Money copiées !',
+        extraNote:
+          parsed.note ||
+          (!isBurkina && !hasCustom
+            ? `Code USSD spécifique pour ${country} non encore configuré : effectuez un transfert vers le Burkina Faso ou choisissez un paiement crypto (Binance Pay / Bybit Pay / USDT BEP20).`
+            : ''),
       };
     }
     if (paymentMethod === 'moov_money_bf') {
+      const hasCustom = Boolean(
+        countryConfig?.moovMoneyNumber?.trim() || countryConfig?.moovMoneyCode?.trim()
+      );
+      const number =
+        (countryConfig?.moovMoneyNumber?.trim() || '') || storeSettings.moovMoneyNumber;
+      const rawCode =
+        (countryConfig?.moovMoneyCode?.trim() || '') || storeSettings.moovMoneyCode;
+      const parsed = splitUssdInstruction(rawCode);
       return {
-        label: 'Moov Money Burkina',
+        label: `Moov Money · ${countryTag}`,
         accent: 'border-sky-300 bg-sky-50/70',
         badge: 'bg-sky-600 text-white',
-        beneficiaryLabel: 'Numéro bénéficiaire',
-        number: storeSettings.moovMoneyNumber,
-        code: storeSettings.moovMoneyCode,
-        copyValue: storeSettings.moovMoneyCode,
-        copyToast: 'Code copié !',
-        extraNote: '',
+        beneficiaryLabel:
+          isBurkina || hasCustom
+            ? 'Numéro bénéficiaire'
+            : `Numéro Burkina Faso (transfert depuis ${country})`,
+        number,
+        code: parsed.code,
+        copyValue: parsed.copyValue || number,
+        copyToast: parsed.copyValue.includes('#')
+          ? `Code ${parsed.copyValue} copié !`
+          : 'Instructions Moov Money copiées !',
+        extraNote:
+          parsed.note ||
+          (!isBurkina && !hasCustom
+            ? `Code USSD spécifique pour ${country} non encore configuré : effectuez un transfert vers le Burkina Faso ou choisissez un paiement crypto (Binance Pay / Bybit Pay / USDT BEP20).`
+            : ''),
       };
     }
     if (paymentMethod === 'binance_pay') {
@@ -109,7 +171,7 @@ export const CartDrawer: React.FC = () => {
         code: storeSettings.binancePayId,
         copyValue: storeSettings.binancePayId,
         copyToast: 'ID Binance Pay copié !',
-        extraNote: storeSettings.cryptoInstructions,
+        extraNote: `Sur demande — l’admin vous répond avec le prix exact à payer (estimation indicative : ≈ ${formatPrice(totals.totalFcfa, 'FCFA')}). ${storeSettings.cryptoInstructions}`,
       };
     }
     if (paymentMethod === 'bybit_pay') {
@@ -138,16 +200,29 @@ export const CartDrawer: React.FC = () => {
         extraNote: storeSettings.cryptoInstructions,
       };
     }
+    const hasCustomWave = Boolean(
+      countryConfig?.waveNumber?.trim() || countryConfig?.waveInstructions?.trim()
+    );
+    const waveNumber =
+      (countryConfig?.waveNumber?.trim() || '') || storeSettings.waveNumber;
+    const waveInstructions =
+      (countryConfig?.waveInstructions?.trim() || '') || storeSettings.waveInstructions;
     return {
-      label: 'Wave Burkina',
+      label: `Wave · ${countryTag}`,
       accent: 'border-cyan-300 bg-cyan-50/70',
       badge: 'bg-cyan-600 text-white',
-      beneficiaryLabel: 'Numéro bénéficiaire',
-      number: storeSettings.waveNumber,
-      code: storeSettings.waveInstructions,
-      copyValue: storeSettings.waveNumber,
+      beneficiaryLabel:
+        isBurkina || hasCustomWave
+          ? 'Numéro bénéficiaire'
+          : `Numéro Burkina Faso (transfert depuis ${country})`,
+      number: waveNumber,
+      code: waveInstructions,
+      copyValue: waveNumber,
       copyToast: 'Numéro Wave copié !',
-      extraNote: '',
+      extraNote:
+        !isBurkina && !hasCustomWave
+          ? `Instructions Wave spécifiques pour ${country} non encore configurées : envoyez vers le numéro Burkina Faso ci-dessus ou choisissez un paiement crypto.`
+          : '',
     };
   })();
 
@@ -214,7 +289,7 @@ export const CartDrawer: React.FC = () => {
     >
       <div className="fixed inset-0 bg-black/50 backdrop-blur-[1px]" onClick={closeDrawer} />
 
-      <div className="relative z-10 w-full max-w-md bg-white h-full flex flex-col shadow-2xl">
+      <div className="relative z-10 w-full max-w-md bg-white h-[100dvh] max-h-[100dvh] flex flex-col shadow-2xl">
         {/* Drawer Header */}
         <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -236,7 +311,7 @@ export const CartDrawer: React.FC = () => {
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-5">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5">
           {step === 'success' && completedOrder ? (
             <div className="space-y-5">
               <div className="rounded-2xl bg-amber-50 border border-amber-200 p-5 text-center space-y-2.5">
@@ -379,7 +454,7 @@ export const CartDrawer: React.FC = () => {
                   onChange={(e) => setPromoInput(e.target.value)}
                   placeholder="Code promo (ex: DWB5)"
                   aria-label="Code promo"
-                  className="flex-1 h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#009E49]"
+                  className="flex-1 min-w-0 h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#009E49]"
                 />
                 <button
                   type="submit"
@@ -458,41 +533,64 @@ export const CartDrawer: React.FC = () => {
                   {[
                     {
                       id: 'orange_money_bf' as PaymentMethod,
-                      label: 'Orange Money Burkina',
-                      sub: 'Paiement par code USSD / transfert',
+                      label: `Orange Money · ${country}`,
+                      sub: isBurkina
+                        ? 'Transfert national / code USSD'
+                        : `Vers Orange Burkina (${country})`,
                       dot: 'bg-orange-500',
+                      logo: undefined as string | undefined,
+                      logoBg: '',
                     },
                     {
                       id: 'moov_money_bf' as PaymentMethod,
-                      label: 'Moov Money Burkina',
-                      sub: 'Paiement par code USSD / transfert',
+                      label: `Moov Money · ${country}`,
+                      sub: isBurkina
+                        ? 'Transfert national / code USSD'
+                        : country === 'Bénin' || country === 'Togo'
+                        ? `Moov Money uniquement (${country})`
+                        : `Code USSD selon pays (${country})`,
                       dot: 'bg-sky-600',
+                      logo: PAYMENT_LOGO_IMAGES.moov_money_bf,
+                      logoBg: '#FFFFFF',
                     },
                     {
                       id: 'wave_bf' as PaymentMethod,
-                      label: 'Wave Burkina',
-                      sub: 'Transfert direct Wave BF',
+                      label: `Wave · ${country}`,
+                      sub: isBurkina ? 'Transfert direct Wave BF' : `Transfert Wave (${country})`,
                       dot: 'bg-cyan-500',
+                      logo: PAYMENT_LOGO_IMAGES.wave_bf,
+                      logoBg: '#1DC3FF',
                     },
                     {
                       id: 'binance_pay' as PaymentMethod,
                       label: 'Binance Pay',
-                      sub: 'Transfert interne sans frais (USDT)',
+                      sub: 'Sur demande — prix confirmé par l’admin',
                       dot: 'bg-[#F0B90B]',
+                      logo: PAYMENT_LOGO_IMAGES.binance_pay,
+                      logoBg: '#181A20',
                     },
                     {
                       id: 'bybit_pay' as PaymentMethod,
                       label: 'Bybit Pay',
                       sub: 'Transfert interne par UID (USDT)',
                       dot: 'bg-[#14202C]',
+                      logo: PAYMENT_LOGO_IMAGES.bybit_pay,
+                      logoBg: '#17181E',
                     },
                     {
                       id: 'usdt_bep20' as PaymentMethod,
                       label: 'USDT (BEP20)',
                       sub: 'Réseau BNB Smart Chain uniquement',
                       dot: 'bg-[#26A17B]',
+                      logo: PAYMENT_LOGO_IMAGES.usdt_bep20,
+                      logoBg: '#FFFFFF',
                     },
-                  ].map((pm) => {
+                  ]
+                    .filter(
+                      (pm) =>
+                        isCryptoPaymentMethod(pm.id) || allowedMobileMethods.includes(pm.id)
+                    )
+                    .map((pm) => {
                     const active = paymentMethod === pm.id;
                     return (
                       <button
@@ -505,7 +603,24 @@ export const CartDrawer: React.FC = () => {
                             : 'border-slate-200 hover:border-slate-300 bg-white'
                         }`}
                       >
-                        <span className={`w-3 h-3 rounded-full shrink-0 ${pm.dot}`} />
+                        {pm.logo ? (
+                          <span
+                            className={`w-8 h-8 rounded-lg overflow-hidden shrink-0 flex items-center justify-center border border-black/5 ${
+                              pm.id === 'usdt_bep20' ? 'rounded-full' : ''
+                            }`}
+                            style={{ backgroundColor: pm.logoBg }}
+                          >
+                            <img
+                              src={pm.logo}
+                              alt={pm.label}
+                              className={`w-full h-full ${pm.id === 'wave_bf' ? 'object-cover' : 'object-contain'}`}
+                            />
+                          </span>
+                        ) : (
+                          <span className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-center shrink-0">
+                            <span className={`w-3.5 h-3.5 rounded-full ${pm.dot}`} />
+                          </span>
+                        )}
                         <div className="flex-1 min-w-0">
                           <span className="text-xs font-bold text-[#14202C] block">{pm.label}</span>
                           <span className="text-[11px] text-slate-500">{pm.sub}</span>
@@ -520,13 +635,44 @@ export const CartDrawer: React.FC = () => {
               {/* Dynamic USSD Code / Payment Instructions Card */}
               <div className={`rounded-xl border p-3.5 space-y-2 ${activePaymentInstructions.accent}`}>
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span
-                    className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${activePaymentInstructions.badge}`}
-                  >
-                    {activePaymentInstructions.label}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    {(paymentMethod === 'moov_money_bf' ||
+                      paymentMethod === 'wave_bf' ||
+                      paymentMethod === 'binance_pay' ||
+                      paymentMethod === 'bybit_pay' ||
+                      paymentMethod === 'usdt_bep20') && (
+                      <span
+                        className={`w-6 h-6 overflow-hidden shrink-0 flex items-center justify-center border border-black/10 ${
+                          paymentMethod === 'usdt_bep20'
+                            ? 'rounded-full bg-white'
+                            : paymentMethod === 'moov_money_bf'
+                            ? 'rounded-md bg-white'
+                            : paymentMethod === 'wave_bf'
+                            ? 'rounded-md bg-[#1DC3FF]'
+                            : 'rounded-md bg-[#181A20]'
+                        }`}
+                      >
+                        <img
+                          src={PAYMENT_LOGO_IMAGES[paymentMethod]}
+                          alt={activePaymentInstructions.label}
+                          className={`w-full h-full ${paymentMethod === 'wave_bf' ? 'object-cover' : 'object-contain'}`}
+                        />
+                      </span>
+                    )}
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${activePaymentInstructions.badge}`}
+                    >
+                      {activePaymentInstructions.label}
+                    </span>
+                  </div>
                   <span className="text-xs font-extrabold text-[#14202C] tabular-nums">
-                    Montant : {isCrypto ? `${usdtEstimate} (≈ ${formatPrice(totals.totalFcfa, 'FCFA')})` : formatMoney(totals.totalFcfa)}
+                    {paymentMethod === 'binance_pay'
+                      ? 'Montant : Sur demande (confirmé par l’admin)'
+                      : `Montant : ${
+                          isCrypto
+                            ? `${usdtEstimate} (≈ ${formatPrice(totals.totalFcfa, 'FCFA')})`
+                            : formatMoney(totals.totalFcfa)
+                        }`}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2 bg-white rounded-lg px-3 py-2 border border-slate-200/80">
@@ -620,7 +766,7 @@ export const CartDrawer: React.FC = () => {
 
         {/* Footer */}
         {cart.length > 0 && step !== 'success' && (
-          <div className="p-5 border-t border-slate-100 bg-slate-50/60 space-y-3">
+          <div className="p-4 sm:p-5 border-t border-slate-100 bg-slate-50/60 space-y-3">
             <div className="space-y-1 text-sm">
               <div className="flex justify-between text-slate-600">
                 <span>Sous-total</span>
@@ -667,10 +813,10 @@ export const CartDrawer: React.FC = () => {
                   type="submit"
                   form="checkout-form"
                   disabled={submitting}
-                  className="flex-1 py-3.5 rounded-xl bg-[#009E49] hover:bg-[#007D3A] disabled:opacity-60 text-white font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer"
+                  className="flex-1 py-3 sm:py-3.5 px-3 rounded-xl bg-[#009E49] hover:bg-[#007D3A] disabled:opacity-60 text-white font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 sm:gap-2 transition-colors shadow-sm cursor-pointer text-center leading-tight"
                 >
-                  <Lock className="w-4 h-4" />
-                  {submitting ? 'Envoi...' : 'J’ai payé — Valider la commande'}
+                  <Lock className="w-4 h-4 shrink-0" />
+                  <span>{submitting ? 'Envoi...' : 'J’ai payé — Valider'}</span>
                 </button>
               </div>
             )}

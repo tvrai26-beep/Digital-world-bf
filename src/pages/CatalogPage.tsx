@@ -13,7 +13,7 @@ import {
   Users,
   Zap,
 } from 'lucide-react';
-import { GENERATED_ASSETS, PRODUCTS } from '../data/catalog';
+import { GENERATED_ASSETS } from '../data/catalog';
 import { useStore } from '../context/StoreContext';
 import type { CategorySlug } from '../types/senpremium';
 import { filterProducts } from '../utils/storeLogic';
@@ -37,7 +37,7 @@ export const CatalogPage: React.FC<{
   initialCategory?: CategorySlug;
   initialPromoOnly?: boolean;
 }> = ({ initialCategory = 'tous', initialPromoOnly = false }) => {
-  const { navigate, route } = useStore();
+  const { navigate, route, products } = useStore();
   const params = new URLSearchParams(route.split('?')[1] ?? '');
   const urlQuery = params.get('q') ?? '';
   const urlPlatform = params.get('platform') ?? '';
@@ -51,17 +51,17 @@ export const CatalogPage: React.FC<{
 
   const popularScrollRef = useRef<HTMLDivElement>(null);
 
-  const popularProducts = useMemo(() => PRODUCTS.filter((p) => p.isPopular), []);
+  const popularProducts = useMemo(() => products.filter((p) => p.isPopular), [products]);
 
   const filtered = useMemo(() => {
-    return filterProducts(PRODUCTS, {
+    return filterProducts(products, {
       query,
       category: selectedCategory,
       platform: selectedPlatform,
       promoOnly: initialPromoOnly,
       sortBy,
     });
-  }, [query, selectedCategory, selectedPlatform, initialPromoOnly, sortBy]);
+  }, [products, query, selectedCategory, selectedPlatform, initialPromoOnly, sortBy]);
 
   return (
     <main className="bg-[#F8FBFF] min-h-screen pb-16">
@@ -77,32 +77,32 @@ export const CatalogPage: React.FC<{
           </p>
 
           {/* 4 Fanned Cards */}
-          <div className="flex items-center justify-center -space-x-4 pt-2">
+          <div className="flex items-center justify-center -space-x-2.5 sm:-space-x-4 pt-2 px-1">
             {[
               { brand: 'iptv' as const, img: GENERATED_ASSETS.iptvBanner, rot: '-rotate-6' },
               { brand: 'netflix' as const, rot: '-rotate-2 z-10' },
-              { brand: 'spotify' as const, rot: 'rotate-3 z-10' },
+              { brand: 'capcut' as const, rot: 'rotate-3 z-10' },
               { brand: 'canva' as const, rot: 'rotate-6' },
             ].map((item, idx) => (
               <div
                 key={idx}
-                className={`w-28 sm:w-36 aspect-[16/10] rounded-2xl overflow-hidden shadow-lg border-2 border-white bg-white transform ${item.rot}`}
+                className={`w-[78px] min-[400px]:w-24 sm:w-32 md:w-36 aspect-[16/10] rounded-xl sm:rounded-2xl overflow-hidden shadow-lg border-2 border-white bg-white transform ${item.rot}`}
               >
-                <ProductArtwork brand={item.brand} imageUrl={item.img} />
+                <ProductArtwork brand={item.brand} imageUrl={item.img} compactMobile />
               </div>
             ))}
           </div>
 
           {/* Search Pill */}
           <div className="max-w-xl mx-auto bg-white rounded-full shadow-md border border-slate-100 p-1.5 flex items-center">
-            <Search className="w-5 h-5 text-slate-400 ml-4 mr-2 shrink-0" />
+            <Search className="w-5 h-5 text-slate-400 ml-3 sm:ml-4 mr-2 shrink-0" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Rechercher un produit..."
               aria-label="Filtrer les produits"
-              className="flex-1 bg-transparent text-sm text-[#14202C] placeholder:text-slate-400 focus:outline-none py-2.5 pr-3"
+              className="flex-1 min-w-0 bg-transparent text-sm text-[#14202C] placeholder:text-slate-400 focus:outline-none py-2.5 pr-2 sm:pr-3"
             />
             {query && (
               <button
@@ -144,7 +144,7 @@ export const CatalogPage: React.FC<{
         <button
           type="button"
           onClick={() => navigate('/subscription/abonnement-iptv-premium')}
-          className="relative rounded-3xl overflow-hidden bg-[#0F2417] min-h-[180px] flex items-center text-left p-7 shadow-md cursor-pointer group"
+          className="relative rounded-3xl overflow-hidden bg-[#0F2417] min-h-[180px] flex items-center text-left p-5 sm:p-7 shadow-md cursor-pointer group"
         >
           <img
             src={GENERATED_ASSETS.iptvBanner}
@@ -152,10 +152,10 @@ export const CatalogPage: React.FC<{
             referrerPolicy="no-referrer"
             className="absolute inset-0 w-full h-full object-cover object-right opacity-85 group-hover:scale-105 transition-transform duration-300"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#0F2417] via-[#0F2417]/85 to-transparent" />
-          <div className="relative z-10 space-y-2 max-w-[75%]">
+          <div className="absolute inset-0 bg-gradient-to-r from-[#0F2417]/95 via-[#0F2417]/85 to-[#0F2417]/40 sm:to-transparent" />
+          <div className="relative z-10 space-y-2 max-w-full sm:max-w-[78%]">
             <p className="text-[10px] font-bold uppercase tracking-widest text-[#F5B700]">TV &amp; VOD PREMIUM</p>
-            <p className="font-display font-black text-2xl sm:text-3xl text-white leading-tight">
+            <p className="font-display font-black text-xl sm:text-3xl text-white leading-tight">
               35 000+ chaînes <span className="block text-[#F5B700]">&amp; 250 000+ VOD.</span>
             </p>
             <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#009E49] text-white text-xs font-bold">
@@ -170,12 +170,12 @@ export const CatalogPage: React.FC<{
             setSelectedPlatform('');
             setSelectedCategory('logiciels');
           }}
-          className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-[#0A1E32] via-[#103025] to-[#009E49] min-h-[180px] flex items-center text-left p-7 shadow-md cursor-pointer group"
+          className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-[#0A1E32] via-[#103025] to-[#009E49] min-h-[180px] flex items-center text-left p-5 sm:p-7 shadow-md cursor-pointer group"
         >
           <Sparkles className="absolute right-8 top-1/2 -translate-y-1/2 w-28 h-28 text-white/10 group-hover:scale-110 transition-transform duration-300" />
-          <div className="relative z-10 space-y-2 max-w-[78%] text-white">
+          <div className="relative z-10 space-y-2 max-w-full sm:max-w-[82%] text-white">
             <p className="text-[10px] font-bold uppercase tracking-widest text-[#F5B700]">SERVICES DIGITAUX &amp; IA</p>
-            <p className="font-display font-extrabold text-xl leading-tight">
+            <p className="font-display font-extrabold text-lg sm:text-xl leading-tight">
               Canva Pro, CapCut Pro, Google Gemini AI &amp; <span className="text-[#F5B700]">outils en ligne</span>
             </p>
             <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#F5B700] text-[#14202C] text-xs font-extrabold">
@@ -187,7 +187,7 @@ export const CatalogPage: React.FC<{
 
       {/* 6 Category Icon Tiles */}
       <section className="max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="flex flex-wrap items-center justify-center gap-5">
+        <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-5">
           {CATEGORY_TILES.map((cat) => {
             const Icon = cat.icon;
             const active = selectedCategory === cat.id;
@@ -211,7 +211,7 @@ export const CatalogPage: React.FC<{
                 className="flex flex-col items-center gap-2 group cursor-pointer"
               >
                 <div
-                  className={`w-16 h-16 rounded-2xl border shadow-xs flex items-center justify-center transition-all ${boxStyle}`}
+                  className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border shadow-xs flex items-center justify-center transition-all ${boxStyle}`}
                 >
                   <Icon className="w-6 h-6" />
                 </div>
@@ -247,9 +247,9 @@ export const CatalogPage: React.FC<{
           </button>
         </div>
 
-        <div ref={popularScrollRef} className="flex gap-4 overflow-x-auto no-scrollbar pb-2 scroll-smooth">
+        <div ref={popularScrollRef} className="flex gap-3 sm:gap-4 overflow-x-auto no-scrollbar pb-2 scroll-smooth">
           {popularProducts.slice(0, 8).map((p) => (
-            <div key={p.id} className="shrink-0 w-[210px]">
+            <div key={p.id} className="shrink-0 w-[168px] min-[400px]:w-[190px] sm:w-[210px]">
               <ProductCard product={p} variant="grid" />
             </div>
           ))}
@@ -318,7 +318,7 @@ export const CatalogPage: React.FC<{
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
             {filtered.map((product) => (
               <ProductCard key={product.id} product={product} variant="grid" />
             ))}

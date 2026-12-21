@@ -171,6 +171,42 @@ service cloud.firestore {
           && newMessages[2].sender == expectedSender);
     }
 
+    function isValidCountryPaymentConfig(cfg) {
+      return cfg is map
+        && cfg.keys().hasOnly([
+          'orangeMoneyCode', 'orangeMoneyNumber',
+          'moovMoneyCode', 'moovMoneyNumber',
+          'waveInstructions', 'waveNumber'
+        ])
+        && (!('orangeMoneyCode' in cfg) || (cfg.orangeMoneyCode is string && cfg.orangeMoneyCode.size() <= 200))
+        && (!('orangeMoneyNumber' in cfg) || (cfg.orangeMoneyNumber is string && cfg.orangeMoneyNumber.size() <= 60))
+        && (!('moovMoneyCode' in cfg) || (cfg.moovMoneyCode is string && cfg.moovMoneyCode.size() <= 200))
+        && (!('moovMoneyNumber' in cfg) || (cfg.moovMoneyNumber is string && cfg.moovMoneyNumber.size() <= 60))
+        && (!('waveInstructions' in cfg) || (cfg.waveInstructions is string && cfg.waveInstructions.size() <= 300))
+        && (!('waveNumber' in cfg) || (cfg.waveNumber is string && cfg.waveNumber.size() <= 60));
+    }
+
+    function isValidCountryPaymentsMap(cp) {
+      return cp is map
+        && cp.size() <= 7
+        && cp.keys().hasOnly([
+          'Burkina Faso',
+          'Côte d\'Ivoire',
+          'Sénégal',
+          'Bénin',
+          'Mali',
+          'Guinée Conakry',
+          'Togo'
+        ])
+        && (!('Burkina Faso' in cp) || isValidCountryPaymentConfig(cp['Burkina Faso']))
+        && (!('Côte d\'Ivoire' in cp) || isValidCountryPaymentConfig(cp['Côte d\'Ivoire']))
+        && (!('Sénégal' in cp) || isValidCountryPaymentConfig(cp['Sénégal']))
+        && (!('Bénin' in cp) || isValidCountryPaymentConfig(cp['Bénin']))
+        && (!('Mali' in cp) || isValidCountryPaymentConfig(cp['Mali']))
+        && (!('Guinée Conakry' in cp) || isValidCountryPaymentConfig(cp['Guinée Conakry']))
+        && (!('Togo' in cp) || isValidCountryPaymentConfig(cp['Togo']));
+    }
+
     function isValidStoreSettings(data) {
       return data.keys().hasAll([
           'orangeMoneyCode', 'orangeMoneyNumber',
@@ -183,7 +219,7 @@ service cloud.firestore {
           'moovMoneyCode', 'moovMoneyNumber',
           'waveInstructions', 'waveNumber',
           'binancePayId', 'bybitUid', 'usdtBep20Address', 'cryptoInstructions',
-          'deliveryDelayNote', 'updatedAt'
+          'deliveryDelayNote', 'countryPayments', 'updatedAt'
         ])
         && data.orangeMoneyCode is string && data.orangeMoneyCode.size() <= 200
         && data.orangeMoneyNumber is string && data.orangeMoneyNumber.size() <= 60
@@ -195,6 +231,7 @@ service cloud.firestore {
         && (!('bybitUid' in data) || (data.bybitUid is string && data.bybitUid.size() <= 120))
         && (!('usdtBep20Address' in data) || (data.usdtBep20Address is string && data.usdtBep20Address.size() <= 160))
         && (!('cryptoInstructions' in data) || (data.cryptoInstructions is string && data.cryptoInstructions.size() <= 400))
+        && (!('countryPayments' in data) || isValidCountryPaymentsMap(data.countryPayments))
         && data.deliveryDelayNote is string && data.deliveryDelayNote.size() <= 300
         && data.updatedAt is timestamp;
     }

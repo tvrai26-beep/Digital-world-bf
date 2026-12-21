@@ -12,35 +12,47 @@ import {
   Send,
   Settings,
   ShieldAlert,
+  ShoppingBag,
   Sparkles,
   Trash2,
   X,
   XCircle,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { AdminProductsTab } from '../components/AdminProductsTab';
+import { PAYMENT_LOGO_IMAGES } from '../components/BrandArtwork';
 import {
+  COUNTRY_AVAILABLE_MOBILE_METHODS,
   COUNTRY_FLAGS,
+  DEFAULT_COUNTRY_PAYMENTS,
   KB_CATEGORY_LABELS,
   ORDER_STATUS_META,
   PAYMENT_METHOD_LABELS,
+  SUPPORTED_COUNTRIES,
+  type CountryPaymentConfig,
   type KbArticle,
   type KbCategory,
   type OrderRecord,
   type OrderStatus,
   type StoreSettings,
+  type SupportedCountry,
   type SupportQuestion,
 } from '../types/senpremium';
 import { getSupportThreadMessages } from '../utils/storeLogic';
 
-type AdminTab = 'orders' | 'kb' | 'questions' | 'settings';
+type AdminTab = 'orders' | 'products' | 'kb' | 'questions' | 'settings';
 
 export const AdminPage: React.FC = () => {
   const {
     user,
     authReady,
     signInWithGoogle,
+    gmailSenderEmail,
+    connectGmailSender,
+    disconnectGmailSender,
     navigate,
     orders,
+    products,
     validateOrderPayment,
     markOrderProcessing,
     deliverOrder,
@@ -80,12 +92,73 @@ export const AdminPage: React.FC = () => {
   // Settings form state
   const [settingsForm, setSettingsForm] = useState<StoreSettings>(storeSettings);
   const [settingsDirty, setSettingsDirty] = useState(false);
+  const [selectedCountry, setSelectedCountry] = useState<SupportedCountry>('Burkina Faso');
 
   React.useEffect(() => {
     if (!settingsDirty) {
       setSettingsForm(storeSettings);
     }
   }, [storeSettings, settingsDirty]);
+
+  const activeCountryConfig: CountryPaymentConfig =
+    settingsForm.countryPayments?.[selectedCountry] ??
+    (selectedCountry === 'Burkina Faso'
+      ? {
+          orangeMoneyCode: settingsForm.orangeMoneyCode,
+          orangeMoneyNumber: settingsForm.orangeMoneyNumber,
+          moovMoneyCode: settingsForm.moovMoneyCode,
+          moovMoneyNumber: settingsForm.moovMoneyNumber,
+          waveInstructions: settingsForm.waveInstructions,
+          waveNumber: settingsForm.waveNumber,
+        }
+      : DEFAULT_COUNTRY_PAYMENTS[selectedCountry] ?? {
+          orangeMoneyCode: '',
+          orangeMoneyNumber: '',
+          moovMoneyCode: '',
+          moovMoneyNumber: '',
+          waveInstructions: '',
+          waveNumber: '',
+        });
+
+  const selectedAllowedMobile = COUNTRY_AVAILABLE_MOBILE_METHODS[selectedCountry];
+
+  const updateCountryField = (field: keyof CountryPaymentConfig, value: string) => {
+    setSettingsDirty(true);
+    setSettingsForm((prev) => {
+      const prevMap = prev.countryPayments ?? {};
+      const currentEntry: CountryPaymentConfig =
+        prevMap[selectedCountry] ??
+        (selectedCountry === 'Burkina Faso'
+          ? {
+              orangeMoneyCode: prev.orangeMoneyCode,
+              orangeMoneyNumber: prev.orangeMoneyNumber,
+              moovMoneyCode: prev.moovMoneyCode,
+              moovMoneyNumber: prev.moovMoneyNumber,
+              waveInstructions: prev.waveInstructions,
+              waveNumber: prev.waveNumber,
+            }
+          : DEFAULT_COUNTRY_PAYMENTS[selectedCountry] ?? {
+              orangeMoneyCode: '',
+              orangeMoneyNumber: '',
+              moovMoneyCode: '',
+              moovMoneyNumber: '',
+              waveInstructions: '',
+              waveNumber: '',
+            });
+      const nextEntry: CountryPaymentConfig = {
+        ...currentEntry,
+        [field]: value,
+      };
+      return {
+        ...prev,
+        ...(selectedCountry === 'Burkina Faso' ? { [field]: value } : {}),
+        countryPayments: {
+          ...prevMap,
+          [selectedCountry]: nextEntry,
+        },
+      };
+    });
+  };
 
   const counts = useMemo(() => {
     return {
@@ -251,9 +324,10 @@ export const AdminPage: React.FC = () => {
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex overflow-x-auto no-scrollbar sm:flex-wrap gap-2 pb-1">
           {[
             { id: 'orders' as const, label: `Commandes (${orders.length})`, icon: Package },
+            { id: 'products' as const, label: `Produits (${products.length})`, icon: ShoppingBag },
             { id: 'kb' as const, label: `Base Chat (${kbArticles.length})`, icon: BookOpen },
             {
               id: 'questions' as const,
@@ -269,22 +343,74 @@ export const AdminPage: React.FC = () => {
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className={`px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                className={`px-3.5 sm:px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   active
                     ? 'bg-[#14202C] text-white shadow-sm'
                     : 'bg-white border border-slate-200 text-[#14202C] hover:border-[#009E49]'
                 }`}
               >
-                <Icon className="w-4 h-4" />
+                <Icon className="w-4 h-4 shrink-0" />
                 {item.label}
               </button>
             );
           })}
         </div>
 
+        {/* TAB 2: PRODUCTS */}
+        {tab === 'products' && <AdminProductsTab />}
+
         {/* TAB 1: ORDERS */}
         {tab === 'orders' && (
           <section className="space-y-4">
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                    gmailSenderEmail
+                      ? 'bg-emerald-50 text-[#009E49]'
+                      : 'bg-amber-50 text-amber-700'
+                  }`}
+                >
+                  <Mail className="w-4 h-4" />
+                </div>
+                <div className="text-xs">
+                  <p className="font-bold text-[#14202C]">
+                    {gmailSenderEmail
+                      ? `Envoi d’e-mails Gmail actif (${gmailSenderEmail})`
+                      : 'Envoi d’e-mails via Gmail'}
+                  </p>
+                  <p className="text-slate-500 mt-0.5">
+                    {gmailSenderEmail
+                      ? 'Les livraisons seront envoyées automatiquement depuis votre compte Gmail.'
+                      : 'Connectez votre compte Gmail pour envoyer les codes et confirmations directement sans clé Resend ni mot de passe SMTP.'}
+                  </p>
+                </div>
+              </div>
+              {gmailSenderEmail ? (
+                <button
+                  type="button"
+                  onClick={disconnectGmailSender}
+                  className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 shrink-0 cursor-pointer"
+                >
+                  Déconnecter Gmail
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void connectGmailSender()}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-300 hover:border-slate-400 hover:bg-slate-50 text-[#14202C] text-xs font-bold shadow-xs shrink-0 cursor-pointer"
+                >
+                  <svg className="w-4 h-4" viewBox="0 0 48 48" aria-hidden="true">
+                    <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+                    <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+                    <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+                    <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+                  </svg>
+                  Connecter Gmail
+                </button>
+              )}
+            </div>
+
             <div className="flex flex-wrap gap-2">
               {(['all', 'en_attente', 'paiement_valide', 'en_traitement', 'livre', 'rejete'] as const).map(
                 (st) => (
@@ -372,9 +498,9 @@ export const AdminPage: React.FC = () => {
                           <p>
                             N° Mobile Money : <strong>{order.customerPhone}</strong>
                           </p>
-                          <p>
+                          <p className="break-words">
                             Réf. transaction :{' '}
-                            <code className="font-mono font-bold text-[#009E49] bg-white px-1.5 py-0.5 rounded border border-slate-200">
+                            <code className="font-mono font-bold text-[#009E49] bg-white px-1.5 py-0.5 rounded border border-slate-200 break-all">
                               {order.paymentReference}
                             </code>
                           </p>
@@ -786,46 +912,113 @@ export const AdminPage: React.FC = () => {
         {tab === 'settings' && (
           <form
             onSubmit={handleSaveSettings}
-            className="bg-white rounded-2xl border border-slate-200 p-6 space-y-6 max-w-2xl"
+            className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-6 max-w-3xl"
           >
             <div>
               <h2 className="font-display font-bold text-lg text-[#14202C]">
-                Codes USSD &amp; numéros de paiement Burkina Faso
+                Codes USSD &amp; numéros de paiement par pays
               </h2>
               <p className="text-xs text-slate-500 mt-1">
-                Dès que vous sauvegardez ici, vos codes s’affichent immédiatement aux clients lors du passage en caisse.
+                Choisissez un pays ci-dessous pour configurer ses numéros et codes USSD. Dès que vous sauvegardez, le paiement en caisse s’adapte automatiquement au pays sélectionné par le client.
               </p>
             </div>
 
+            {/* Country selector pills */}
+            <div className="space-y-2">
+              <p className="text-xs font-bold text-slate-700">
+                Pays à configurer :
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {SUPPORTED_COUNTRIES.map((country) => {
+                  const isSelected = selectedCountry === country;
+                  const entry = settingsForm.countryPayments?.[country];
+                  const isConfigured =
+                    country === 'Burkina Faso' ||
+                    Boolean(
+                      entry &&
+                        (entry.orangeMoneyNumber ||
+                          entry.orangeMoneyCode ||
+                          entry.moovMoneyNumber ||
+                          entry.moovMoneyCode ||
+                          entry.waveNumber ||
+                          entry.waveInstructions)
+                    );
+                  return (
+                    <button
+                      key={country}
+                      type="button"
+                      onClick={() => setSelectedCountry(country)}
+                      className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#14202C] text-white border-[#14202C] shadow-xs'
+                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span>{COUNTRY_FLAGS[country]}</span>
+                      <span>{country}</span>
+                      {isConfigured && (
+                        <span
+                          className={`w-2 h-2 rounded-full ${
+                            isSelected ? 'bg-[#00C85D]' : 'bg-[#009E49]'
+                          }`}
+                          title="Configuré"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              {selectedCountry !== 'Burkina Faso' && (
+                <p className="text-[11px] text-slate-600">
+                  Moyens Mobile Money affichés au client pour{' '}
+                  <strong>{COUNTRY_FLAGS[selectedCountry]} {selectedCountry}</strong> :{' '}
+                  <strong>
+                    {selectedAllowedMobile
+                      .map((m) =>
+                        m === 'orange_money_bf'
+                          ? 'Orange Money'
+                          : m === 'moov_money_bf'
+                          ? 'Moov Money'
+                          : 'Wave'
+                      )
+                      .join(', ')}
+                  </strong>
+                  {' '}(+ Binance Pay, Bybit Pay et USDT BEP20).
+                </p>
+              )}
+            </div>
+
             <div className="space-y-3 p-4 rounded-2xl bg-orange-50/70 border border-orange-200">
-              <p className="font-display font-bold text-sm text-orange-950">Orange Money Burkina</p>
+              <p className="font-display font-bold text-sm text-orange-950">
+                Orange Money · {COUNTRY_FLAGS[selectedCountry]} {selectedCountry}
+              </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Numéro Orange Money
+                    Numéro Orange Money ({selectedCountry})
                   </label>
                   <input
                     type="text"
-                    value={settingsForm.orangeMoneyNumber}
-                    onChange={(e) => {
-                      setSettingsDirty(true);
-                      setSettingsForm({ ...settingsForm, orangeMoneyNumber: e.target.value });
-                    }}
-                    placeholder="+226 XX XX XX XX"
+                    maxLength={60}
+                    value={activeCountryConfig.orangeMoneyNumber}
+                    onChange={(e) => updateCountryField('orangeMoneyNumber', e.target.value)}
+                    placeholder={
+                      selectedCountry === 'Burkina Faso'
+                        ? '+226 56 85 32 44'
+                        : `Numéro local ${selectedCountry}`
+                    }
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Code USSD à taper
+                    Code USSD / Instructions ({selectedCountry})
                   </label>
                   <input
                     type="text"
-                    value={settingsForm.orangeMoneyCode}
-                    onChange={(e) => {
-                      setSettingsDirty(true);
-                      setSettingsForm({ ...settingsForm, orangeMoneyCode: e.target.value });
-                    }}
+                    maxLength={200}
+                    value={activeCountryConfig.orangeMoneyCode}
+                    onChange={(e) => updateCountryField('orangeMoneyCode', e.target.value)}
                     placeholder="Ex: *144*2*1*NUMERO*MONTANT#"
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono"
                   />
@@ -834,34 +1027,43 @@ export const AdminPage: React.FC = () => {
             </div>
 
             <div className="space-y-3 p-4 rounded-2xl bg-sky-50/70 border border-sky-200">
-              <p className="font-display font-bold text-sm text-sky-950">Moov Money Burkina</p>
+              <div className="flex items-center gap-2">
+                <img
+                  src={PAYMENT_LOGO_IMAGES.moov_money_bf}
+                  alt="Moov Money"
+                  className="w-6 h-6 rounded-md object-contain bg-white shrink-0"
+                />
+                <p className="font-display font-bold text-sm text-sky-950">
+                  Moov Money · {COUNTRY_FLAGS[selectedCountry]} {selectedCountry}
+                </p>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Numéro Moov Money
+                    Numéro Moov Money ({selectedCountry})
                   </label>
                   <input
                     type="text"
-                    value={settingsForm.moovMoneyNumber}
-                    onChange={(e) => {
-                      setSettingsDirty(true);
-                      setSettingsForm({ ...settingsForm, moovMoneyNumber: e.target.value });
-                    }}
-                    placeholder="+226 XX XX XX XX"
+                    maxLength={60}
+                    value={activeCountryConfig.moovMoneyNumber}
+                    onChange={(e) => updateCountryField('moovMoneyNumber', e.target.value)}
+                    placeholder={
+                      selectedCountry === 'Burkina Faso'
+                        ? '+226 51507834'
+                        : `Numéro local ${selectedCountry}`
+                    }
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Code USSD à taper
+                    Code USSD / Instructions ({selectedCountry})
                   </label>
                   <input
                     type="text"
-                    value={settingsForm.moovMoneyCode}
-                    onChange={(e) => {
-                      setSettingsDirty(true);
-                      setSettingsForm({ ...settingsForm, moovMoneyCode: e.target.value });
-                    }}
+                    maxLength={200}
+                    value={activeCountryConfig.moovMoneyCode}
+                    onChange={(e) => updateCountryField('moovMoneyCode', e.target.value)}
                     placeholder="Ex: *555*2*1*NUMERO*MONTANT#"
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono"
                   />
@@ -870,34 +1072,44 @@ export const AdminPage: React.FC = () => {
             </div>
 
             <div className="space-y-3 p-4 rounded-2xl bg-cyan-50/70 border border-cyan-200">
-              <p className="font-display font-bold text-sm text-cyan-950">Wave Burkina</p>
+              <div className="flex items-center gap-2">
+                <img
+                  src={PAYMENT_LOGO_IMAGES.wave_bf}
+                  alt="Wave"
+                  className="w-6 h-6 rounded-md object-cover bg-[#1DC3FF] shrink-0"
+                />
+                <p className="font-display font-bold text-sm text-cyan-950">
+                  Wave · {COUNTRY_FLAGS[selectedCountry]} {selectedCountry}
+                </p>
+              </div>
               <div className="space-y-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Numéro Wave Burkina
+                    Numéro Wave ({selectedCountry})
                   </label>
                   <input
                     type="text"
-                    value={settingsForm.waveNumber}
-                    onChange={(e) => {
-                      setSettingsDirty(true);
-                      setSettingsForm({ ...settingsForm, waveNumber: e.target.value });
-                    }}
-                    placeholder="+226 XX XX XX XX"
+                    maxLength={60}
+                    value={activeCountryConfig.waveNumber}
+                    onChange={(e) => updateCountryField('waveNumber', e.target.value)}
+                    placeholder={
+                      selectedCountry === 'Burkina Faso'
+                        ? '+22656853244'
+                        : `Numéro Wave ${selectedCountry}`
+                    }
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Instructions Wave
+                    Instructions Wave ({selectedCountry})
                   </label>
                   <textarea
                     rows={2}
-                    value={settingsForm.waveInstructions}
-                    onChange={(e) => {
-                      setSettingsDirty(true);
-                      setSettingsForm({ ...settingsForm, waveInstructions: e.target.value });
-                    }}
+                    maxLength={300}
+                    value={activeCountryConfig.waveInstructions}
+                    onChange={(e) => updateCountryField('waveInstructions', e.target.value)}
+                    placeholder={`Instructions de transfert Wave pour ${selectedCountry}...`}
                     className="w-full p-3 rounded-xl border border-slate-200 bg-white text-sm"
                   />
                 </div>
@@ -905,24 +1117,47 @@ export const AdminPage: React.FC = () => {
             </div>
 
             <div className="space-y-3 p-4 rounded-2xl bg-amber-50/70 border border-amber-200">
-              <p className="font-display font-bold text-sm text-amber-950">
-                Binance Pay · Bybit Pay · USDT (BEP20)
-              </p>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <div className="flex items-center -space-x-1.5">
+                  <img
+                    src={PAYMENT_LOGO_IMAGES.binance_pay}
+                    alt="Binance Pay"
+                    className="w-6 h-6 rounded-md object-contain bg-[#181A20] ring-2 ring-amber-50"
+                  />
+                  <img
+                    src={PAYMENT_LOGO_IMAGES.bybit_pay}
+                    alt="Bybit Pay"
+                    className="w-6 h-6 rounded-md object-contain bg-[#17181E] ring-2 ring-amber-50"
+                  />
+                  <img
+                    src={PAYMENT_LOGO_IMAGES.usdt_bep20}
+                    alt="USDT BEP20"
+                    className="w-6 h-6 rounded-full object-contain bg-white ring-2 ring-amber-50"
+                  />
+                </div>
+                <p className="font-display font-bold text-sm text-amber-950">
+                  Binance Pay · Bybit Pay · USDT (BEP20)
+                </p>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    ID Binance Pay
+                    ID Binance Pay (prix confirmé sur demande)
                   </label>
                   <input
                     type="text"
+                    maxLength={120}
                     value={settingsForm.binancePayId}
                     onChange={(e) => {
                       setSettingsDirty(true);
                       setSettingsForm({ ...settingsForm, binancePayId: e.target.value });
                     }}
-                    placeholder="Ex: 123456789"
+                    placeholder="1036871979"
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono"
                   />
+                  <p className="text-[11px] text-amber-900 mt-1">
+                    Affiché au client avec la mention : sur demande, l’admin répond avec le prix à payer.
+                  </p>
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -1000,13 +1235,13 @@ export const AdminPage: React.FC = () => {
       {/* Deliver Product Modal */}
       {deliveringOrder && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
         >
           <form
             onSubmit={handleDeliverSubmit}
-            className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4"
+            className="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 my-auto max-h-[90dvh] overflow-y-auto"
           >
             <div className="flex items-center justify-between">
               <h3 className="font-display font-bold text-lg text-[#14202C]">
@@ -1022,9 +1257,30 @@ export const AdminPage: React.FC = () => {
             </div>
             <p className="text-xs text-slate-600">
               Le produit saisi ci-dessous sera affiché immédiatement dans le compte de{' '}
-              <strong>{deliveringOrder.customerName}</strong>, accompagné d’une notification en temps réel et d’un envoi par e-mail à{' '}
-              <strong>{deliveringOrder.customerEmail}</strong>.
+              <strong>{deliveringOrder.customerName}</strong>, accompagné d’une notification en temps réel
+              {gmailSenderEmail ? (
+                <>
+                  {' '}et envoyé par e-mail via <strong>{gmailSenderEmail}</strong> à{' '}
+                  <strong>{deliveringOrder.customerEmail}</strong>.
+                </>
+              ) : (
+                <>
+                  {' '}(e-mail vers <strong>{deliveringOrder.customerEmail}</strong> envoyé seulement si Gmail, Resend ou SMTP est connecté).
+                </>
+              )}
             </p>
+            {!gmailSenderEmail && (
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+                <span>Gmail non connecté pour cette session.</span>
+                <button
+                  type="button"
+                  onClick={() => void connectGmailSender()}
+                  className="px-3 py-1.5 rounded-lg bg-white border border-amber-300 font-bold text-[#14202C] hover:bg-amber-100/50 cursor-pointer"
+                >
+                  Connecter Gmail
+                </button>
+              </div>
+            )}
             <div className="space-y-1">
               <label className="text-xs font-bold text-[#14202C]">
                 Code digital / identifiants / confirmation de livraison *
@@ -1074,13 +1330,13 @@ export const AdminPage: React.FC = () => {
       {/* Reject Order Modal */}
       {rejectingOrder && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto"
           role="dialog"
           aria-modal="true"
         >
           <form
             onSubmit={handleRejectSubmit}
-            className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4"
+            className="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4 my-auto max-h-[90dvh] overflow-y-auto"
           >
             <div className="flex items-center justify-between">
               <h3 className="font-display font-bold text-lg text-[#14202C]">

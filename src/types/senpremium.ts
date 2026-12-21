@@ -112,6 +112,7 @@ export interface Product {
   isDeal?: boolean;
   isPopular?: boolean;
   isRecommended?: boolean;
+  inStock?: boolean;
   imageUrl?: string;
   priceOnRequest?: boolean;
   deliveryNote?: string;
@@ -349,6 +350,15 @@ export interface SupportQuestion {
   updatedAtMs: number;
 }
 
+export interface CountryPaymentConfig {
+  orangeMoneyCode: string;
+  orangeMoneyNumber: string;
+  moovMoneyCode: string;
+  moovMoneyNumber: string;
+  waveInstructions: string;
+  waveNumber: string;
+}
+
 export interface StoreSettings {
   orangeMoneyCode: string;
   orangeMoneyNumber: string;
@@ -361,21 +371,86 @@ export interface StoreSettings {
   usdtBep20Address: string;
   cryptoInstructions: string;
   deliveryDelayNote: string;
+  countryPayments?: Partial<Record<SupportedCountry, CountryPaymentConfig>>;
 }
 
+export const BURKINA_DEFAULT_PAYMENTS: CountryPaymentConfig = {
+  orangeMoneyNumber: '+226 56 85 32 44',
+  orangeMoneyCode: 'Transfert national Orange Money BF au +226 56 85 32 44 (code USSD modifiable dans l’admin)',
+  moovMoneyNumber: '+226 51507834',
+  moovMoneyCode: 'Transfert national Moov Money BF au +226 51507834 (code USSD modifiable dans l’admin)',
+  waveNumber: '+22656853244',
+  waveInstructions: 'Ouvrez votre application Wave Burkina et envoyez le montant exact au +22656853244.',
+};
+
+export const COUNTRY_AVAILABLE_MOBILE_METHODS: Record<SupportedCountry, PaymentMethod[]> = {
+  'Burkina Faso': ['orange_money_bf', 'moov_money_bf', 'wave_bf'],
+  "Côte d'Ivoire": ['orange_money_bf', 'wave_bf'],
+  Sénégal: ['wave_bf'],
+  Bénin: ['moov_money_bf'],
+  Mali: ['orange_money_bf', 'wave_bf'],
+  'Guinée Conakry': ['orange_money_bf', 'moov_money_bf', 'wave_bf'],
+  Togo: ['moov_money_bf'],
+};
+
+export const DEFAULT_COUNTRY_PAYMENTS: Partial<Record<SupportedCountry, CountryPaymentConfig>> = {
+  'Burkina Faso': { ...BURKINA_DEFAULT_PAYMENTS },
+  Bénin: {
+    orangeMoneyNumber: '',
+    orangeMoneyCode: '',
+    moovMoneyNumber: '+226 51507834',
+    moovMoneyCode: '*855*1*1*3#',
+    waveNumber: '',
+    waveInstructions: '',
+  },
+  Togo: {
+    orangeMoneyNumber: '',
+    orangeMoneyCode: '',
+    moovMoneyNumber: '+226 51507834',
+    moovMoneyCode: '*155*1*2*22651507834# — Saisir le montant exact affiché et valider le paiement.',
+    waveNumber: '',
+    waveInstructions: '',
+  },
+  "Côte d'Ivoire": {
+    orangeMoneyNumber: '+22656853244',
+    orangeMoneyCode: '#144*13# — Choisir le Burkina Faso et le numéro +22656853244.',
+    moovMoneyNumber: '',
+    moovMoneyCode: '',
+    waveNumber: '+22656853244',
+    waveInstructions: 'Ouvrez votre application Wave et envoyez le montant exact au +22656853244.',
+  },
+  Sénégal: {
+    orangeMoneyNumber: '',
+    orangeMoneyCode: '',
+    moovMoneyNumber: '',
+    moovMoneyCode: '',
+    waveNumber: '+22656853244',
+    waveInstructions: 'Ouvrez votre application Wave et envoyez le montant exact au +22656853244.',
+  },
+  Mali: {
+    orangeMoneyNumber: '+22656853244',
+    orangeMoneyCode: '#144*1*2# — Choisir le Burkina Faso puis le numéro +22656853244, envoyer exactement le prix mentionné.',
+    moovMoneyNumber: '',
+    moovMoneyCode: '',
+    waveNumber: '+22656853244',
+    waveInstructions: 'Ouvrez votre application Wave et envoyez le montant exact au +22656853244.',
+  },
+};
+
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
-  orangeMoneyCode: 'Code USSD à configurer dans le panneau admin',
-  orangeMoneyNumber: 'À configurer',
-  moovMoneyCode: 'Code USSD à configurer dans le panneau admin',
-  moovMoneyNumber: 'À configurer',
-  waveInstructions: 'Ouvrez votre application Wave Burkina et envoyez le montant exact au numéro ci-dessous.',
-  waveNumber: 'À configurer',
-  binancePayId: 'ID Binance Pay à configurer dans le panneau admin',
-  bybitUid: 'UID Bybit Pay à configurer dans le panneau admin',
-  usdtBep20Address: 'Adresse USDT (BEP20) à configurer dans le panneau admin',
+  orangeMoneyCode: BURKINA_DEFAULT_PAYMENTS.orangeMoneyCode,
+  orangeMoneyNumber: BURKINA_DEFAULT_PAYMENTS.orangeMoneyNumber,
+  moovMoneyCode: BURKINA_DEFAULT_PAYMENTS.moovMoneyCode,
+  moovMoneyNumber: BURKINA_DEFAULT_PAYMENTS.moovMoneyNumber,
+  waveInstructions: BURKINA_DEFAULT_PAYMENTS.waveInstructions,
+  waveNumber: BURKINA_DEFAULT_PAYMENTS.waveNumber,
+  binancePayId: '1036871979',
+  bybitUid: '608193763',
+  usdtBep20Address: '0x33ca43f5b2e6d9a83db480f7076c076ea65ea15d',
   cryptoInstructions:
-    'Envoyez le montant exact en USDT (réseau BEP20 / BNB Smart Chain pour les retraits on-chain, ou transfert interne Binance Pay / Bybit Pay), puis saisissez votre TXID ou ID de transaction.',
+    'Binance Pay (1036871979) : montant sur demande, l’admin vous répond avec le prix exact à payer. Pour Bybit Pay (608193763) et USDT BEP20 (BNB Smart Chain uniquement), envoyez le montant exact puis saisissez votre TXID ou ID de transaction.',
   deliveryDelayNote: 'Validation du paiement puis livraison directement sur le site et par e-mail après vérification.',
+  countryPayments: { ...DEFAULT_COUNTRY_PAYMENTS },
 };
 
 export interface UserProfile {

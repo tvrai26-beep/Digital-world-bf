@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   CreditCard,
+  Edit3,
   Heart,
   Info,
   Mail,
@@ -11,34 +12,102 @@ import {
   ShoppingCart,
   Star,
   Tag,
+  X,
   Zap,
 } from 'lucide-react';
-import { PRODUCTS } from '../data/catalog';
 import { useStore } from '../context/StoreContext';
+import type { ProductVariant } from '../types/senpremium';
 import { ProductArtwork } from '../components/BrandArtwork';
 import { ProductCard } from '../components/ProductCard';
 
 export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }) => {
-  const { navigate, addToCart, formatMoney, wishlist, toggleWishlist, reviews, addProductReview, user, setChatOpen } = useStore();
+  const { products, navigate, addToCart, formatMoney, wishlist, toggleWishlist, reviews, addProductReview, user, setChatOpen, saveProduct } = useStore();
 
-  const product = useMemo(() => PRODUCTS.find((p) => p.id === productId) ?? PRODUCTS[0], [productId]);
-  const [selectedVariantId, setSelectedVariantId] = useState<string>(product.variants?.[0]?.id ?? '');
+  const product = useMemo(() => products.find((p) => p.id === productId) ?? products[0], [products, productId]);
+  const [selectedVariantId, setSelectedVariantId] = useState<string>(product?.variants?.[0]?.id ?? '');
   const [quantity, setQuantity] = useState<number>(1);
   const [activeTab, setActiveTab] = useState<'description' | 'activation' | 'reviews'>('description');
   const [reviewAuthor, setReviewAuthor] = useState(user?.name ?? '');
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewText, setReviewText] = useState('');
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [variantDrafts, setVariantDrafts] = useState<
+    Array<{ id: string; label: string; sublabel: string; priceFcfa: string; oldPriceFcfa: string }>
+  >([]);
 
+  useEffect(() => {
+    setSelectedVariantId(product?.variants?.[0]?.id ?? '');
+    setQuantity(1);
+    setEditModalOpen(false);
+  }, [product?.id]);
+
+  if (!product) {
+    return (
+      <main className="min-h-[60vh] flex flex-col items-center justify-center p-8 text-center space-y-4">
+        <p className="font-display font-bold text-lg text-[#14202C]">Ce produit n’est plus disponible.</p>
+        <button
+          type="button"
+          onClick={() => navigate('/produits')}
+          className="px-6 py-2.5 rounded-xl bg-[#009E49] text-white text-xs font-bold cursor-pointer"
+        >
+          Retour au catalogue
+        </button>
+      </main>
+    );
+  }
+
+  const isOutOfStock = product.inStock === false;
   const activeVariant = product.variants?.find((v) => v.id === selectedVariantId) ?? product.variants?.[0];
   const displayPriceFcfa = activeVariant?.priceFcfa ?? product.priceFcfa;
   const displayOldPriceFcfa = activeVariant?.oldPriceFcfa ?? product.oldPriceFcfa;
+  const effectivePriceOnRequest = activeVariant
+    ? activeVariant.priceFcfa <= 0
+    : Boolean(product.priceOnRequest) || product.priceFcfa <= 0;
   const isWishlisted = wishlist.includes(product.id);
+
+  const openVariantEditor = () => {
+    const base = product.variants ?? [];
+    setVariantDrafts(
+      base.map((v) => ({
+        id: v.id,
+        label: v.label,
+        sublabel: v.sublabel ?? '',
+        priceFcfa: String(v.priceFcfa ?? 0),
+        oldPriceFcfa: v.oldPriceFcfa ? String(v.oldPriceFcfa) : '',
+      }))
+    );
+    setEditModalOpen(true);
+  };
+
+  const handleSaveVariantPrices = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanedVariants: ProductVariant[] = variantDrafts
+      .filter((v) => v.label.trim().length > 0)
+      .map((v) => ({
+        id: v.id || `var-${Date.now().toString(36)}`,
+        label: v.label.trim(),
+        sublabel: v.sublabel.trim() || undefined,
+        priceFcfa: Math.max(0, Number(v.priceFcfa) || 0),
+        oldPriceFcfa: v.oldPriceFcfa.trim()
+          ? Math.max(0, Number(v.oldPriceFcfa) || 0)
+          : undefined,
+      }));
+    const positivePrices = cleanedVariants.map((v) => v.priceFcfa).filter((n) => n > 0);
+    const minPrice = positivePrices.length > 0 ? Math.min(...positivePrices) : 0;
+    saveProduct({
+      ...product,
+      variants: cleanedVariants.length > 0 ? cleanedVariants : undefined,
+      priceFcfa: cleanedVariants.length > 0 ? minPrice : product.priceFcfa,
+      priceOnRequest: cleanedVariants.length > 0 ? positivePrices.length === 0 : product.priceOnRequest,
+    });
+    setEditModalOpen(false);
+  };
 
   const productReviews = reviews.filter(
     (r) => r.productId === product.id || r.brand === product.brand
   );
 
-  const relatedProducts = PRODUCTS.filter(
+  const relatedProducts = products.filter(
     (p) => p.id !== product.id && (p.category === product.category || p.brand === product.brand)
   ).slice(0, 4);
 
@@ -100,8 +169,8 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
       </div>
 
       {/* Breadcrumb + Favorite */}
-      <div className="max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 flex items-center justify-between">
-        <nav aria-label="Fil d'Ariane" className="text-xs text-slate-500 flex items-center gap-2">
+      <div className="max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 flex items-center justify-between gap-3">
+        <nav aria-label="Fil d'Ariane" className="text-xs text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
           <a
             href="/"
             onClick={(e) => {
@@ -144,7 +213,7 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
           {/* Left Sticky Product Showcase */}
           <div className="lg:col-span-5 lg:sticky lg:top-28">
-            <div className="bg-white rounded-3xl p-8 border border-slate-100 shadow-[0_14px_40px_rgba(20,32,44,0.07)] aspect-square flex items-center justify-center">
+            <div className="bg-white rounded-3xl p-4 sm:p-8 border border-slate-100 shadow-[0_14px_40px_rgba(20,32,44,0.07)] aspect-[4/3] sm:aspect-[16/10] lg:aspect-square flex items-center justify-center">
               <div className="w-full aspect-[16/10]">
                 <ProductArtwork brand={product.brand} title={product.title} imageUrl={product.imageUrl} />
               </div>
@@ -193,12 +262,25 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
             {/* Variant / Option Selector */}
             {product.variants && product.variants.length > 0 && (
               <div className="space-y-2.5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  {product.optionGroupLabel ?? 'CHOISISSEZ VOTRE OPTION'}
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    {product.optionGroupLabel ?? 'CHOISISSEZ VOTRE OPTION'}
+                  </p>
+                  {user?.isAdmin && (
+                    <button
+                      type="button"
+                      onClick={openVariantEditor}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 text-[#14202C] hover:text-[#009E49] text-[11px] font-bold border border-slate-200 transition-colors cursor-pointer"
+                    >
+                      <Edit3 className="w-3 h-3" />
+                      Modifier les prix
+                    </button>
+                  )}
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {product.variants.map((variant) => {
                     const active = variant.id === activeVariant?.id;
+                    const variantUnpriced = variant.priceFcfa <= 0;
                     return (
                       <button
                         key={variant.id}
@@ -217,9 +299,22 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
                         )}
                         <p className="font-display font-bold text-xs text-[#14202C]">{variant.label}</p>
                         {variant.sublabel && <p className="text-[11px] text-slate-500 mt-0.5">{variant.sublabel}</p>}
-                        <p className="font-display font-extrabold text-xs text-[#00A8E8] mt-1 tabular-nums">
-                          {formatMoney(variant.priceFcfa)}
-                        </p>
+                        {variantUnpriced ? (
+                          <p className="font-display font-extrabold text-[11px] text-[#009E49] mt-1">
+                            Prix sur demande
+                          </p>
+                        ) : (
+                          <div className="flex items-baseline gap-2 mt-1">
+                            <p className="font-display font-extrabold text-xs text-[#00A8E8] tabular-nums">
+                              {formatMoney(variant.priceFcfa)}
+                            </p>
+                            {variant.oldPriceFcfa && variant.oldPriceFcfa > variant.priceFcfa && (
+                              <span className="text-[10px] text-slate-400 line-through tabular-nums">
+                                {formatMoney(variant.oldPriceFcfa)}
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </button>
                     );
                   })}
@@ -228,7 +323,21 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
             )}
 
             {/* Price & Quantity */}
-            {product.priceOnRequest ? (
+            {isOutOfStock ? (
+              <div className="rounded-2xl bg-red-50 border border-red-200 p-4 space-y-2">
+                <p className="font-display font-black text-xl text-[#E31B23]">Rupture de stock</p>
+                <p className="text-xs text-slate-700">
+                  Ce produit est temporairement indisponible. Revenez bientôt ou contactez notre chat d’assistance pour être informé de son retour.
+                </p>
+                <button
+                  type="button"
+                  disabled
+                  className="w-full py-3.5 px-6 rounded-xl bg-slate-200 text-slate-500 font-display font-bold text-sm cursor-not-allowed mt-1"
+                >
+                  Indisponible actuellement
+                </button>
+              </div>
+            ) : effectivePriceOnRequest ? (
               <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 space-y-3">
                 <div className="space-y-1">
                   <p className="font-display font-black text-2xl text-[#009E49]">Prix sur demande</p>
@@ -313,7 +422,7 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
 
       {/* Description / Activation / Reviews Card */}
       <section className="max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 pt-10">
-        <div className="bg-white rounded-3xl border border-slate-100 shadow-xs p-6 sm:p-8 space-y-6">
+        <div className="bg-white rounded-3xl border border-slate-100 shadow-xs p-4 sm:p-8 space-y-6">
           <div className="flex flex-wrap gap-2 border-b border-slate-100 pb-4">
             {[
               { id: 'description' as const, label: 'Description' },
@@ -431,12 +540,154 @@ export const ProductDetailPage: React.FC<{ productId: string }> = ({ productId }
       {relatedProducts.length > 0 && (
         <section className="max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 pt-12 space-y-5">
           <h2 className="font-display font-extrabold text-xl text-[#14202C]">Produits similaires</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
             {relatedProducts.map((p) => (
               <ProductCard key={p.id} product={p} variant="grid" />
             ))}
           </div>
         </section>
+      )}
+      {/* Admin Inline Variant Price Editor Modal */}
+      {editModalOpen && user?.isAdmin && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Modifier les prix des options"
+        >
+          <form
+            onSubmit={handleSaveVariantPrices}
+            className="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl space-y-4 my-auto max-h-[90dvh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="font-display font-bold text-base sm:text-lg text-[#14202C]">
+                  Modifier les prix par module
+                </h3>
+                <p className="text-xs text-slate-500">{product.title} · Indiquez 0 pour « Prix sur demande »</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditModalOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer"
+                aria-label="Fermer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2.5 text-xs">
+              {variantDrafts.map((v, idx) => (
+                <div
+                  key={v.id}
+                  className="grid grid-cols-2 sm:grid-cols-12 gap-2 items-center bg-slate-50 p-3 rounded-xl border border-slate-100"
+                >
+                  <div className="col-span-2 sm:col-span-4 space-y-0.5">
+                    <label className="text-[10px] font-bold text-slate-500 block">Module / option</label>
+                    <input
+                      type="text"
+                      value={v.label}
+                      onChange={(e) =>
+                        setVariantDrafts((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, label: e.target.value } : item))
+                        )
+                      }
+                      className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white min-w-0"
+                    />
+                  </div>
+                  <div className="col-span-2 sm:col-span-3 space-y-0.5">
+                    <label className="text-[10px] font-bold text-slate-500 block">Détail</label>
+                    <input
+                      type="text"
+                      value={v.sublabel}
+                      onChange={(e) =>
+                        setVariantDrafts((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, sublabel: e.target.value } : item))
+                        )
+                      }
+                      className="w-full h-9 px-2.5 rounded-lg border border-slate-200 bg-white min-w-0"
+                    />
+                  </div>
+                  <div className="col-span-1 sm:col-span-2 space-y-0.5">
+                    <label className="text-[10px] font-bold text-slate-500 block">Prix FCFA</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={v.priceFcfa}
+                      onChange={(e) =>
+                        setVariantDrafts((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, priceFcfa: e.target.value } : item))
+                        )
+                      }
+                      placeholder="0 = demande"
+                      className="w-full h-9 px-2 rounded-lg border border-slate-200 bg-white min-w-0"
+                    />
+                  </div>
+                  <div className="col-span-1 sm:col-span-2 space-y-0.5">
+                    <label className="text-[10px] font-bold text-slate-500 block">Barré</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={v.oldPriceFcfa}
+                      onChange={(e) =>
+                        setVariantDrafts((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, oldPriceFcfa: e.target.value } : item))
+                        )
+                      }
+                      placeholder="Optionnel"
+                      className="w-full h-9 px-2 rounded-lg border border-slate-200 bg-white min-w-0"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setVariantDrafts((prev) => prev.filter((_, i) => i !== idx))}
+                    className="col-span-2 sm:col-span-1 sm:mt-4 h-9 flex items-center justify-center gap-1 rounded-lg text-[#E31B23] bg-red-50 sm:bg-transparent hover:bg-red-100 cursor-pointer text-[11px] font-bold"
+                    aria-label="Supprimer cette option"
+                  >
+                    <X className="w-4 h-4" />
+                    <span className="sm:hidden">Retirer</span>
+                  </button>
+                </div>
+              ))}
+
+              <button
+                type="button"
+                onClick={() =>
+                  setVariantDrafts((prev) => [
+                    ...prev,
+                    {
+                      id: `var-${Date.now().toString(36)}-${prev.length}`,
+                      label: '',
+                      sublabel: '',
+                      priceFcfa: '0',
+                      oldPriceFcfa: '',
+                    },
+                  ])
+                }
+                className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Ajouter un module / une option
+              </button>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setEditModalOpen(false)}
+                className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold cursor-pointer"
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2.5 rounded-xl bg-[#009E49] hover:bg-[#007D3A] text-white text-xs font-bold cursor-pointer"
+              >
+                Enregistrer les prix
+              </button>
+            </div>
+          </form>
+        </div>
       )}
     </main>
   );
